@@ -1,0 +1,319 @@
+/* /review columns, shared by both themes (loaded after review.css / review-sketch.css; colours stay in the theme).
+   >=1400px: context | work | chat, graph row across the page. 1120-1399: two columns. Narrower: one column, in the
+   order the stage needs (confirm: chat first; drafts / done: work first). cols.js adds the keyboard: Tab between
+   columns, Enter in, Esc out, 1-4 jump, F widens one column. */
+.rv main.rv.cols{display:grid;gap:20px;align-items:start;position:relative;
+  grid-template-columns:268px minmax(0,1fr) 360px;grid-template-areas:"ctx work chat" "graph graph graph"}
+.rv main.rv.cols.noctx{grid-template-columns:minmax(0,1fr) 360px;grid-template-areas:"work chat" "graph graph"}
+.rv main.rv.cols>.col{display:flex;flex-direction:column;gap:16px;min-width:0;width:auto;position:relative;scroll-margin-top:84px}
+.rv main.rv.cols>.col>*{margin:0}
+.rv .chat .scrollbox{position:relative}
+.rv .chat:has(.ask.confirm) .scrollbox{min-height:0}
+.rv .chat .dock:has(.ask.confirm){min-height:0;overflow:auto}
+@media(min-width:1200px) and (max-width:1399px){
+  .rv header.top:has(#present-toggle){gap:6px}
+  .rv header.top:has(#present-toggle) :is(button.theme,details.new>summary){padding-inline:8px}
+  .rv header.top:has(#present-toggle) select{max-width:20vw}
+}
+.rv main.rv.cols>.col-ctx{grid-area:ctx}.rv main.rv.cols>.col-work{grid-area:work}
+.rv main.rv.cols>.col-chat{grid-area:chat;align-self:stretch;order:0}.rv main.rv.cols>.col-graph{grid-area:graph;margin-top:4px}
+.rv main.rv.cols>.col:focus{outline:0}
+.rv main.rv.cols>.col:focus-visible{outline:2px solid var(--accent,var(--blue,#2055d5));outline-offset:6px;border-radius:6px}
+/* the context rail: stacked figures, one rule per row with its count on the right */
+.rv .col-ctx .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+.rv .col-ctx .kpi span{font-size:12px}
+.rv .col-ctx .rulebar{flex-direction:column;align-items:stretch;gap:4px}
+.rv .col-ctx .rulebar .flag{display:flex;justify-content:space-between;align-items:baseline;margin:0;padding:3px 9px;font-size:12.5px;white-space:normal}
+.rv .col-ctx .rulebar>span:not(.flag){font-size:12px;padding:2px 2px 0}
+.rv .col-ctx .brief{padding:14px 14px 12px}.rv .col-ctx .brief ul{padding-left:18px}
+.rv .col-ctx .brief>p:first-of-type:has(b){padding:8px 10px}
+.rv .col-ctx .rulenote{margin:-6px 2px 0;font-size:12px}
+/* graph row: where the run is saved, what the last press changed, what the model sees */
+.rv .col-graph .runid{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;padding:0 4px;font-size:12.5px;color:var(--muted,#5b6472)}
+.rv .col-graph .runid .cp{margin:0}.rv .col-graph .runid .cp code{font-size:11.5px}
+.rv .col-graph details.policy{margin:0;padding:0 4px;font-size:12.5px;color:var(--muted,#5b6472)}
+.rv .col-graph details.policy summary{cursor:pointer}
+.rv .col-graph details.policy p{margin:4px 0 0;max-width:72rem}
+/* the graph row is ~1400px wide: room for a taller drawing than the old side card */
+.rv .col-graph .graph pre:is(.mermaid,.diagram){max-height:440px}
+/* the work column is ~700-1000px: a 7-column table, so tighter cells and the title may wrap */
+.rv .col-work table.findings td,.rv .col-work table.findings th{padding-left:8px;padding-right:8px}
+.rv .col-work table.findings td.who,.rv .col-work table.findings td.st{white-space:nowrap}
+.rv details.ticket>summary{display:flex;align-items:baseline;gap:5px;cursor:pointer;list-style:none;min-height:28px}
+.rv details.ticket>summary::-webkit-details-marker{display:none}
+.rv details.ticket>summary::before{content:"▸";color:var(--accent,var(--rust));flex:none}
+.rv details.ticket[open]>summary::before{content:"▾"}
+.rv .ticket-title{min-width:0;overflow-wrap:anywhere;white-space:normal}
+.rv details.ticket:not([open]) .ticket-title{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+
+/* app.css keeps other mobile tables wide. Only the decision needs all its columns at once. */
+@media(max-width:600px){
+  .rv .ask.confirm table.impact{min-width:0;width:100%}
+  .rv .ask.confirm table.impact :is(th,td){padding:4px}
+  .rv .ask.confirm table.impact td{white-space:nowrap}
+  .rv .ask.confirm .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr))}
+  .rv .ask.confirm .row button{width:100%;height:auto;min-height:40px;white-space:normal}
+}
+
+@media(max-width:1399px){
+  .rv main.rv.cols{grid-template-columns:minmax(0,1fr) 360px;grid-template-areas:"ctx chat" "work chat" "graph graph"}
+  .rv .col-ctx .kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .rv .col-ctx .rulebar{flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px}
+  .rv .col-ctx .rulebar .flag{display:inline-flex;gap:4px;padding:0 7px;font-size:12px;white-space:nowrap}
+}
+@media(max-width:1119px){
+  .rv main.rv.cols,.rv main.rv.cols.noctx{display:flex;flex-direction:column;align-items:stretch}
+  .rv main.rv.cols>.col{order:2}.rv main.rv.cols>.col-ctx{order:1}.rv main.rv.cols>.col-chat{order:3}.rv main.rv.cols>.col-graph{order:9}
+  .rv main.rv.cols[data-stage=confirm]>.col-chat{order:0}
+  .rv main.rv.cols[data-stage=drafts]>.col-ctx,.rv main.rv.cols[data-stage=done]>.col-ctx{order:4}
+  .rv main.rv.cols[data-stage=busy]>.col-graph{order:0}
+  .rv main.rv.cols .chat{position:static;max-height:none}.rv main.rv.cols .chat .scrollbox{max-height:50vh}
+}
+@media(max-width:900px){.rv .col-ctx .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* F: one column across the page; the others leave the screen but keep their size (mermaid still measures labels) */
+.rv main.rv.cols[data-zoom]{display:block}
+.rv main.rv.cols[data-zoom]>.col:not(.zoomed){position:absolute!important;left:-300vw;top:0;width:min(100%,1200px);visibility:hidden}
+.rv main.rv.cols[data-zoom]>.col-chat.zoomed{max-width:980px;margin:0 auto}
+.rv main.rv.cols[data-zoom]>.col-ctx.zoomed{max-width:980px;margin:0 auto}
+.rv main.rv.cols[data-zoom]>.col-ctx.zoomed .kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
+.rv main.rv.cols[data-zoom]>.col-ctx.zoomed .rulebar{flex-direction:row;flex-wrap:wrap}
+.rv main.rv.cols[data-zoom] .col-work .tablecard .scroll{max-height:none}
+.rv main.rv.cols[data-zoom] .col-graph .graph pre:is(.mermaid,.diagram){max-height:calc(100vh - 230px)}
+.rv .zoombar{display:flex;align-items:center;gap:12px;margin:0 0 12px;padding:8px 14px;font-size:13.5px;border-radius:10px;
+  background:var(--accent-soft,var(--card-2,#eaf1ff));border:1px solid var(--border,var(--line,#dce3ee))}
+.rv .zoombar b{font-weight:650}.rv .zoombar button{margin-left:auto;height:30px;font-size:13px}
+/* the hint that names the column the keyboard is on */
+.rv .colhint{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:60;max-width:min(92vw,720px);
+  background:#15243e;color:#fff;font-size:13px;line-height:1.5;padding:8px 14px;border-radius:10px;box-shadow:0 10px 30px -10px #15243e99}
+.rv .colhint b{color:#fff}.rv .colhint kbd{font:600 11.5px var(--mono,monospace);background:#ffffff26;border-radius:4px;padding:0 5px;margin:0 1px}
+@media(prefers-reduced-motion:no-preference){.rv .colhint{animation:rv-hint .18s ease-out both}}
+@keyframes rv-hint{from{opacity:0;transform:translate(-50%,6px)}to{opacity:1;transform:translate(-50%,0)}}
+
+/* Presentation: reserve the first screen for the pause and its conversation.
+   Below it, the same ticket forms, context and inspection tools remain available. */
+.rv header.top #present-toggle[aria-pressed=true]{background:var(--accent,var(--ink));color:white}
+@media(min-width:900px){
+  .rv[data-mode=present] header.top{gap:6px;min-height:50px;padding-block:6px;margin-bottom:8px}
+  .rv[data-mode=present] header.top :is(button,details.new>summary){padding-inline:8px}
+  .rv[data-mode=present] header.top select{max-width:18vw}
+  .rv[data-mode=present] .runbar{gap:6px 12px;padding:6px 12px;margin-bottom:8px}
+  .rv[data-mode=present] main.rv.cols{display:grid;gap:12px;grid-template-columns:minmax(0,1fr) clamp(398px,39vw,600px);
+    grid-template-areas:"graph chat" "work ctx";--stage:max(340px,var(--stage-height,calc(100vh - 150px)))}
+  .rv[data-mode=present] main.rv.cols>.col-graph{order:0;margin-top:0}
+  .rv[data-mode=present] main.rv.cols>.col-chat{order:1;align-self:start}
+  .rv[data-mode=present] main.rv.cols>.col-work{order:2}
+  .rv[data-mode=present] main.rv.cols>.col-ctx{order:3}
+  .rv[data-mode=present] main.rv.cols .chat{position:static;box-sizing:border-box;height:var(--stage);max-height:none}
+  .rv[data-mode=present] main.rv.cols[data-stage=new]{grid-template-areas:"graph work" "graph chat";grid-template-rows:auto 1fr}
+  .rv[data-mode=present] main.rv.cols[data-stage=new] .chat{height:auto}
+  .rv[data-mode=present] main.rv.cols .chat .scrollbox{max-height:none;min-height:0}
+  .rv[data-mode=present] .chat>h2,.rv[data-mode=present] .chat .dock{padding:8px 12px}
+  .rv[data-mode=present] .ask.confirm{margin:0;padding:8px 10px}
+  .rv[data-mode=present] .col-graph .graph{order:-1;padding:10px 12px}
+  .rv[data-mode=present] #graph:has(#graph-box[open]){box-sizing:border-box;height:var(--stage);overflow:auto}
+  .rv[data-mode=present] #graph-box{margin:0}
+  .rv[data-mode=present] #graph-box[open]{height:100%;display:flex;flex-direction:column}
+  .rv[data-mode=present] #graph-box[open]::details-content{display:contents}
+  .rv[data-mode=present] #graph-box>summary .sub{display:none}
+  .rv[data-mode=present] #graph-box pre:is(.mermaid,.diagram){max-height:none;min-width:0;min-height:160px;flex:1;display:flex;padding:8px}
+  .rv[data-mode=present] #graph-box pre:is(.mermaid,.diagram) svg{flex:none;margin:auto}
+  .rv[data-mode=present] .graph .meta{gap:4px 12px}
+  .rv[data-mode=present] .graph .legend{font-size:12px}
+}
+@media(min-width:900px) and (max-width:1199px){
+  .rv[data-mode=present] header.top nav,.rv[data-mode=present] header.top .pickrun label{display:none}
+  .rv[data-mode=present] header.top h1{margin-right:auto}
+}
+
+/* Review availability and local filters */
+.rv .runbar #pill{white-space:normal;max-width:100%;box-sizing:border-box;line-height:1.65}
+.rv .runbar #pill::before{flex:none}
+.rv .sandbox-tag,.rv .eligible{font-size:12px;font-weight:600;padding:3px 8px;border-radius:5px;background:#e1f6ee;color:#125740}
+.rv .sandbox-tag{background:#fff0cf;color:#754200;white-space:normal}
+.rv .quick-filter:not([hidden]){display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.rv .quick-filter label,.rv #filter-count{font-size:12px;color:var(--muted)}
+.rv .quick-filter select{font:inherit;font-weight:600;color:inherit;height:30px;padding:0 5px;max-width:100%}
+.rv .rulebar button.flag{height:auto;cursor:pointer;border:1px solid transparent;box-shadow:none;text-align:left}
+.rv .rulebar button.flag:is(:hover,[aria-pressed=true]){border-color:currentColor;outline-offset:2px}
+.rv .runbar .inspect-link{margin-left:auto;padding:3px 9px;height:auto;font-size:12px}
+.rv[data-mode=present] .inspect-link,.rv .findings tr[hidden]{display:none}
+.rv .inspect-menu:not([hidden]){display:flex;flex-wrap:wrap;gap:4px;margin:9px 0 4px;padding:4px;
+  background:var(--bg,#f5f7fb);border:1px solid var(--line,#dce3ee);border-radius:9px}
+.rv .inspect-menu button{flex:1 0 auto;margin:0;padding:0 9px;font-size:12.5px;font-weight:600;height:33px;
+  background:none;color:inherit;border:1px solid transparent;box-shadow:none}
+.rv .inspect-menu button:hover{border-color:var(--muted)}
+.rv .inspect-menu button[aria-pressed=true]{background:#204fcc;color:white;border-radius:6px}
+.rv #graph-box[data-view]:not([data-view=map])>.meta{display:none}
+/* Keep Mermaid measurable while its SVG is being generated in the background. */
+.rv #graph-box[data-view]:not([data-view=map]) pre:is(.mermaid,.diagram){position:absolute;visibility:hidden;pointer-events:none;
+  inset:0 auto auto 0;width:90%;max-height:1px;min-height:0;overflow:hidden;padding:0}
+.rv #graph-box .inspect-panel{min-width:0;min-height:0;overflow:auto;padding:2px 4px;overflow-wrap:anywhere}
+.rv .inspect-intro{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;
+  font-size:12px;color:var(--muted);margin:9px 0}
+.rv .execution{padding:0;margin:0;list-style:none;counter-reset:op;max-width:960px}
+.rv .execution li{--op:#176554;--wash:#e4f6ef;counter-increment:op;position:relative;padding:8px 4px 10px 48px;margin:0}
+.rv .execution li.op-agent{--op:#5433a8;--wash:#f0ebff}
+.rv .execution li.op-human{--op:#8e4800;--wash:#ffedcf}
+.rv .execution li.op-resume{--op:#214ab0;--wash:#e8efff}
+.rv .execution li::before{content:counter(op,decimal-leading-zero);position:absolute;left:2px;top:7px;
+  display:grid;place-items:center;border-radius:50%;height:30px;width:30px;background:var(--wash);
+  font:600 12px var(--mono,monospace);color:var(--op);border:1px solid var(--op)}
+.rv .execution li:not(:last-child)::after{content:"";position:absolute;top:39px;bottom:-7px;left:17px;border-left:2px solid #ced9ea}
+.rv .execution li>div{display:flex;align-items:center;gap:5px 9px;flex-wrap:wrap}
+.rv .execution li code{font-size:15px;font-weight:700;color:inherit}
+.rv .execution li b{background:var(--wash);color:var(--op);border-radius:4px;font-size:12px;padding:1px 7px}
+.rv .execution li small{margin-left:auto;font:12px var(--mono,monospace);color:var(--muted)}
+.rv .execution li p{display:inline;margin:0 10px 0 0;font-size:13.5px}
+.rv .execution li .facts{display:inline;color:var(--muted);font-size:12.5px}
+.rv .execution .facts span+span::before{content:" / ";color:#8d9db7}
+.rv .execution li.op-agent .facts{display:flex;margin-top:5px}
+.rv .execution .op-agent .facts span{background:var(--wash);color:var(--op);border-radius:4px;padding:2px 6px}
+.rv .execution .op-agent .facts span+span::before{content:none}
+.rv .inspect-panel summary{padding:8px 0}
+.rv .inspect-panel .scroll{max-width:100%}
+@media(min-width:900px){
+  .rv[data-mode=present] #graph-box .inspect-panel{flex:1}
+  .rv[data-mode=present] .execution li{padding-block:clamp(6px,1.3vh,18px)}
+  .rv[data-mode=present] .execution li p{font-size:15px}
+}
+@media(max-width:899px){
+  .rv[data-mode=present] main.rv.cols>.col-graph{order:0}
+  .rv[data-mode=present] main.rv.cols>.col-chat{order:1}
+  .rv[data-mode=present] main.rv.cols>.col-ctx{order:2}
+  .rv header.top .pickrun{max-width:100%}
+  .rv header.top .pickrun select{min-width:0;max-width:calc(100vw - 130px)}
+  .rv .runbar>*{min-width:0;max-width:100%}
+  .rv .runbar ol.path{gap:7px 13px}
+  .rv ol.path li+li::after{left:-10px;width:7px}
+  .rv #graph-box>summary .sub{display:none}
+  .rv .inspect-menu button{flex-basis:42%}
+  .rv .execution li{padding-left:40px}
+  .rv .runid,.rv .runbar code,.rv .inspect-panel code{overflow-wrap:anywhere}
+}
+.rv .guide{font-size:14px;line-height:1.65;padding:8px}
+.rv .guide ol{margin:8px 0;padding-left:22px}
+.rv .guide li{margin:8px 0}
+.rv .guide li::marker{color:var(--accent,#244bc4);font-weight:700}
+.rv .inspect-menu button{text-align:center}
+.rv header.top:has(.sandbox-tag) nav{display:none}
+.rv #graph pre.diagram{background:radial-gradient(#d2deef 0.85px,transparent 1px) 0 0/16px 16px,#f8faff;
+  border:1px solid #d5deec;border-radius:10px;display:flex;overflow:auto;min-width:0;max-height:520px;
+  margin:10px 0 0;padding:8px;white-space:normal}
+.rv pre.diagram svg{flex:none;margin:auto;display:block;height:auto;min-width:560px}
+.rv pre.diagram svg.fitted{max-height:490px}
+.rv[data-mode=present] #graph-box pre.diagram svg.fitted{max-height:100%}
+.rv .diagram .edge{stroke:#7185a1;stroke-width:1.55;fill:none}
+.rv .diagram .edge.conditional{stroke-dasharray:5 3}
+.rv .diagram .edge.active{stroke:#2454cc;stroke-width:2.7}
+.rv .diagram text{fill:#263954;text-anchor:middle;font:600 14px var(--mono,monospace)}
+.rv .diagram .edge-label,.rv .diagram .repeat{font:500 12px var(--font,sans-serif);fill:#475976;
+  paint-order:stroke;stroke:#f8faff;stroke-width:5px;stroke-linejoin:round}
+.rv .diagram rect{fill:white;stroke:#94a6bf;stroke-width:1.5}
+.rv .diagram .ran rect{fill:#dcfce7;stroke:#15803d}
+.rv .diagram .path rect{fill:#dae7ff;stroke:#2454cc;stroke-width:2}
+.rv .diagram .here rect{fill:#ffedbd;stroke:#b45309;stroke-width:2.5}
+.rv .diagram .node:is(:focus,:hover) rect{stroke:#603fb5;stroke-width:3}
+.rv .diagram .node{cursor:help}
+.rv #graph .inspect-menu button{justify-content:center}
+.rv .diff-kpi{display:flex;flex-wrap:wrap;gap:8px;margin:5px 0 12px}
+.rv .diff-kpi span{background:#edf3ff;color:#234583;border-radius:6px;padding:5px 9px;font-size:13px}
+.rv .diff-kpi b{margin-left:5px}
+.rv .quick-filter select{background:var(--surface,var(--field,#fff));border:1px solid #8698af;border-radius:6px}
+.rv header.top .sandbox-tag{margin-right:auto}
+.rv .execution .facts:empty{display:none}
+.rv .col-graph .inspect-panel[hidden]{display:none}
+@media(max-width:600px){
+  .rv header.top{position:static;gap:7px}
+  .rv .inspect-menu button{min-height:38px}
+  .rv .col-ctx .rulebar button.flag{min-height:32px}
+  .rv .rm-open{min-height:32px}
+}
+/* Keep a ticket, its owner, and the reminder control together on narrow screens. */
+@media(max-width:700px){
+  .rv .col-work .tablecard .scroll{max-height:72vh}
+  .rv .col-work table.findings,.rv .col-work table.findings tbody{display:block;min-width:0;width:100%}
+  .rv .col-work table.findings thead{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
+  .rv .col-work table.findings tr[data-flags]:not([hidden]){display:grid;gap:6px 8px;align-items:center;
+    grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"key status" "title title" "who send" "flags flags";
+    padding:12px;border-top:1px solid var(--line,#dae1ef)}
+  .rv .col-work table.findings tbody tr[data-flags] td{display:block;white-space:normal;padding:0;border:0;min-width:0;overflow-wrap:anywhere}
+  .rv .findings td.key{grid-area:key}
+  .rv .findings td:nth-child(2){grid-area:title;font-size:14px;font-weight:550}
+  .rv .findings td.who{grid-area:who}
+  .rv .findings td.who::before{content:"Phụ trách · ";color:var(--muted);font-size:12px}
+  .rv .findings td.st{grid-area:status;justify-self:end}
+  .rv .findings td:nth-child(5){grid-area:flags}
+  .rv .findings td:nth-child(6){grid-area:send;justify-self:end}
+  .rv .findings td .rm-open{min-height:36px}
+  .rv .findings .status,.rv .findings .nudge{max-width:135px;white-space:normal;overflow-wrap:anywhere}
+  .rv .findings td.key .tk{white-space:normal;overflow-wrap:anywhere}
+  .rv .tablecard .head{padding:12px}
+}
+
+/* Execution roles and route are independent. The border follows the latest action. */
+.rv [data-actor=agent]{--tone:#6439ad;--tint:#efe7ff}
+.rv [data-actor=code]{--tone:#184ba6;--tint:#e4eeff}
+.rv [data-actor=human]{--tone:#954209;--tint:#ffebce}
+.rv [data-actor=write]{--tone:#066348;--tint:#dcf7eb}
+.rv [data-actor=unknown]{--tone:#485870;--tint:#edf1f6}
+.rv .diagram .node{cursor:pointer}
+.rv .diagram .node rect{fill:var(--tint);stroke:var(--tone);stroke-width:1}
+.rv .diagram .node text{fill:var(--tone);font-weight:700}
+.rv .diagram .node.path rect,.rv .diagram .node.here rect{stroke-width:3}
+.rv .diagram .node:not(.path,.here,.ran) rect{stroke-dasharray:4 3}
+.rv .diagram .node:is(:focus-visible,:hover) rect{stroke:#112849;stroke-width:3.5;stroke-dasharray:none}
+.rv .diagram .node:not(.here) .pause{display:none}
+.rv .diagram .pause{paint-order:stroke;stroke:#fff;stroke-width:4px}
+.rv .diagram .edge-label{fill:#304362;font-size:13px;font-weight:600}
+.rv .diagram .edge:not(.active){stroke:#627591;stroke-width:1.8}
+.rv .graph .actors{display:flex;flex-wrap:wrap;gap:5px 13px;font-size:13px;font-weight:650}
+.rv .actors span{color:var(--tone)}
+.rv .actors span::before{content:"";display:inline-block;width:9px;height:9px;background:currentColor;border-radius:3px;margin-right:5px}
+.rv .graph .keyline{color:var(--muted);order:2}
+.rv .fork-context{padding:12px 15px;border-left:3px solid #3864ce;background:#edf4ff;color:#213e73;font-size:14px;line-height:1.7}
+.rv header.top .mode-switch:not([hidden]){display:flex;gap:2px;padding:3px;background:#eef2f9;border-radius:10px}
+.rv header.top .mode-switch button{height:30px;font-size:13px;padding:0 9px;border:none;border-radius:7px;color:#374865;background:none;box-shadow:none}
+.rv header.top .mode-switch button[aria-pressed=true]{background:#204fcc;color:white}
+.rv .chat h2 .read-chat{margin-left:auto;height:30px;font-size:13px;padding:0 9px}
+.rv #viewer{width:min(620px,92vw);max-height:85dvh;padding:0;box-sizing:border-box;color:inherit;
+  background:var(--surface,var(--card,#fff));border:1px solid var(--line,#c7d5ec);border-radius:15px;overflow:auto}
+.rv #viewer:has(.log){width:min(850px,92vw)}
+.rv #viewer::backdrop{background:rgba(15,30,60,.42);backdrop-filter:blur(2px)}
+.rv #viewer header{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;
+  padding:12px 20px;background:var(--surface,var(--card,#fff));border-bottom:1px solid var(--line,#d5deef);z-index:1}
+.rv #viewer header button{font-size:20px;width:35px;padding:0}
+.rv #viewer h2{font:700 19px var(--mono,monospace);margin:0}
+.rv #viewer .viewer-body{padding:20px;font-size:15px;line-height:1.6;overflow-wrap:anywhere}
+.rv #viewer dl{display:grid;grid-template-columns:38% 1fr;gap:6px 12px}
+.rv #viewer dt{color:var(--muted)}
+.rv #viewer dd{margin:0;font-weight:600}
+.rv #viewer pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#1b3d78;background:#eff5ff;padding:14px;border-radius:9px}
+.rv #viewer .log{list-style:none;padding:0;margin:0}
+.rv #viewer .log li{padding:16px;border-radius:10px;font-size:16px}
+.rv #viewer .log .human{background:#edf4ff;color:#233d68}
+.rv #viewer .log .who{font-weight:700}
+.rv #viewer .log p{white-space:pre-line;margin:6px 0}
+@media(max-width:700px){
+  .rv dialog.rm-dlg{max-height:90dvh}
+  .rv dialog.rm-dlg form.rm footer{position:sticky;bottom:0;background:var(--surface,var(--sheet,#fff));padding-block:8px}
+  .rv dialog.rm-dlg form.rm footer button.send{width:100%;height:auto;min-height:40px;white-space:normal}
+  .rv #viewer .viewer-body{padding:12px}
+  .rv #viewer .log li{padding:10px}
+}
+.rv:not([data-mode=present]) .runbar:has(.inspect-link:not([hidden])) ol.path:not(.live){display:none}
+.rv:not([data-mode=present]) .chat:has(.read-chat) .scrollbox{min-height:0}
+@media(min-width:1120px){
+  .rv:not([data-mode=present]) .chat:has(.read-chat){min-height:390px}
+}
+@media(min-width:900px){
+  .rv #viewer:has(.node-grid>div+div){width:min(920px,94vw)}
+  .rv #viewer .node-grid:has(>div+div){display:grid;grid-template-columns:1.2fr 1fr;gap:24px}
+  .rv #viewer .node-grid>div{min-width:0}
+  .rv #viewer .node-grid pre{font-size:14px;line-height:1.35}
+}
+.rv .chat .scrollbox.more-below{mask-image:linear-gradient(to bottom,#000 calc(100% - 24px),transparent)}
+
+@media(max-width:700px){
+  .rv #graph-box:has(pre.diagram) .actors::before{content:"Vuốt ngang để xem các node · Chạm để mở";flex-basis:100%;color:var(--muted)}
+}

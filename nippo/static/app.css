@@ -1,0 +1,105 @@
+body{font:15px/1.5 system-ui,sans-serif;margin:0 auto;max-width:1600px;padding:0 1rem;color:#1f2937}
+header{display:flex;gap:1rem;align-items:center;flex-wrap:wrap}h1{font-size:1.4rem}h2{font-size:1.05rem;margin:1.2rem 0 .4rem}
+nav a{margin-right:.5rem;padding:.1rem .4rem;border-radius:4px}nav a.on{background:#e0e7ff}
+main{display:grid;grid-template-columns:minmax(360px,5fr) 6fr;gap:0 1.5rem;align-items:start}@media(max-width:900px){main{display:block}}
+.local{color:#4b5563;font-size:.9rem;margin:0 0 .3rem}
+.flash{background:#ecfdf5;border-left:4px solid #15803d;padding:.4rem .7rem}
+.flash.warn{background:#fff7ed;border-left:4px solid #b45309}.flash.err{background:#fef2f2;border-left:4px solid #b91c1c}.flash .el{color:#4b5563;font-size:.9rem}.flash .slow{display:block;color:#92400e}.warn{background:#fff7ed;padding:.4rem .7rem}
+.ask{border:2px solid #b45309;border-radius:8px;padding:.2rem 1rem 1rem;background:#fffbeb}
+.ask.send{border:2px solid #1d4ed8;background:#eff6ff;margin-top:.8rem}button.send{background:#1d4ed8;color:#fff;border:0;border-radius:4px}
+.picks details.pick{margin:.4rem 0}form.pick label{display:block;margin:.3rem 0}form.pick fieldset{border:1px solid #6b7280;border-radius:4px;margin:.4rem 0}form.pick small{display:block;color:#4b5563}
+small.warn,dd.warn{display:block;background:#fff7ed}
+/* tight rhythm inside the card so Approve / Cancel stay above the fold at 1280x800 */
+.ask h2{margin:.5rem 0 .4rem}.ask dl,.ask pre.body{margin:.5rem 0}
+dl{display:grid;grid-template-columns:max-content 1fr;gap:.2rem 1rem}dt{font-weight:600}dd{margin:0}dd ul{margin:0;padding-left:1rem}
+pre{white-space:pre-wrap;word-break:break-word;background:#f9fafb;padding:.6rem;border-radius:6px}pre.body{background:#fff;border:1px solid #e5e7eb;font:inherit}
+pre.mermaid{background:none}textarea,input[name=message]{width:100%;box-sizing:border-box;font:inherit;margin:.3rem 0}
+button,.btn{font:inherit;padding:.35rem .9rem;margin:.3rem .3rem .3rem 0;cursor:pointer}button.go{background:#15803d;color:#fff;border:0;border-radius:4px}
+form.row{display:flex;flex-wrap:wrap;align-items:center}form.row button.danger{margin-left:auto}
+button.danger{background:#fff;color:#b91c1c;border:1px solid #b91c1c;border-radius:4px}button:disabled{cursor:progress;opacity:.6}
+table{border-collapse:collapse;width:100%;font-size:.9rem}td,th{border:1px solid #e5e7eb;padding:.25rem .4rem;text-align:left;vertical-align:top}
+.k{display:inline-block;width:.9rem;height:.9rem;border:1px solid;vertical-align:middle}.k.ran{background:#dcfce7;border-color:#15803d}
+.k.here{background:#fde68a;border-color:#b45309}.k.todo{background:#f2f0ff;border-color:#9370db}.legend{font-size:.85rem}details{margin:.5rem 0}summary{cursor:pointer}
+
+/* graph: what each node does (list below the graph; the same text as a hover tooltip) */
+pre.mermaid svg g.node{cursor:help}
+pre.mermaid svg g.node:focus{outline:none}  /* mermaid's own !important stroke wins, so mark focus with a glow */
+pre.mermaid svg g.node:focus-visible{filter:drop-shadow(0 0 2px #2563eb) drop-shadow(0 0 3px #2563eb)}
+.help dl{grid-template-columns:max-content 1fr;font-size:.88rem}.help dt code{font-weight:600}
+.help .st{display:inline-block;margin-left:.4rem;font-size:.75rem;padding:0 .35rem;border-radius:3px;background:#f3f4f6;color:#4b5563}
+.help .st.ran{background:#dcfce7;color:#166534}.help .st.here{background:#fde68a;color:#92400e}
+.tip{position:fixed;z-index:10;max-width:340px;background:#111827;color:#f9fafb;padding:.55rem .7rem;border-radius:6px;
+  font-size:.85rem;line-height:1.45;box-shadow:0 6px 20px rgba(0,0,0,.25);pointer-events:none}
+.tip b{display:block;font-family:ui-monospace,monospace;margin-bottom:.2rem}.tip .st{display:block;margin-top:.3rem;color:#fcd34d}
+
+/* report card: tabs vi/ja, formatted or raw markdown, copy / download */
+.report{border:1px solid #e5e7eb;border-radius:8px;margin:0 0 1rem;background:#fff}
+.report .bar{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem;padding:.4rem .6rem;border-bottom:1px solid #e5e7eb;background:#f9fafb;border-radius:8px 8px 0 0}
+.report .bar h2{margin:0 .8rem 0 0}.report .tabs{display:flex;gap:.2rem}.report .tools{margin-left:auto;display:flex;gap:.2rem;align-items:center}
+.report .tabs button{border:1px solid #6b7280;background:#fff;border-radius:4px;margin:0}.report .tabs button[aria-selected=true]{background:#1f2937;color:#fff;border-color:#1f2937}
+.report .tools button,.report .tools a{border:1px solid #6b7280;background:#fff;border-radius:4px;margin:0;font-size:.85rem;padding:.25rem .6rem;color:inherit;text-decoration:none}
+.report .tools button.ok{background:#dcfce7;border-color:#16a34a}
+.report.closed .bar{border-bottom:0;border-radius:8px}
+.report .pane{padding:.2rem 1.1rem .8rem}.report .pane+.pane{border-top:1px dashed #e5e7eb}.report .lang{font-size:.8rem;color:#4b5563;margin:.5rem 0 0}
+.report .raw{margin:.6rem 0;font:13px/1.5 ui-monospace,monospace;max-height:70vh;overflow:auto}
+.md h1{font-size:1.2rem;margin:.8rem 0 .4rem;padding-bottom:.3rem;border-bottom:1px solid #e5e7eb}
+.md h2{font-size:1rem;margin:1.1rem 0 .3rem;padding:.3rem .5rem;background:#f3f4f6;border-radius:4px}
+.md ol,.md ul{margin:.3rem 0;padding-left:1.4rem}.md li{margin:.15rem 0}.md ul ul{color:#4b5563;font-size:.92em}
+.md .tag{display:inline-block;padding:0 .4rem;border-radius:4px;background:#e0e7ff;color:#3730a3;font-weight:600;font-size:.88em}
+.md code{font-size:.85em;background:#f3f4f6;padding:0 .25rem;border-radius:3px}.md code.src{color:#4b5563}
+/* verified ids link back to their Google Chat message / Backlog issue (new tab, no referrer) */
+a.src{color:#1d4ed8}a.src code.src{color:inherit}a.src:hover{text-decoration-thickness:2px}
+/* next actions (blue, 📌) vs the work done today per task (green, 📝): view only, the .md file is unchanged */
+.md .sec{border:1px solid;border-left-width:4px;border-radius:6px;padding:0 .8rem .4rem;margin:.8rem 0}
+.md .sec h2{margin:0 -.8rem .3rem;border-radius:0 5px 0 0}.md .sec.next{border-color:#93c5fd #93c5fd #93c5fd #2563eb;background:#f8fbff}
+.md .sec.next h2{background:#dbeafe;color:#1e3a8a}.md .sec.next h2::before{content:"📌 "}
+.md .sec.done{border-color:#bbf7d0 #bbf7d0 #bbf7d0 #16a34a}.md .sec.done h2{background:#f0fdf4;color:#14532d}.md .sec.done h2::before{content:"📝 "}
+[hidden]{display:none!important}
+
+/* narrow screens: labels above values, wide tables scroll sideways */
+.scroll{overflow-x:auto}
+@media(max-width:600px){dl,.help dl{grid-template-columns:1fr}dt{margin-top:.4rem}dd{margin-left:.2rem}table{min-width:560px}}
+
+/* layout: graph strip on top; approval and short lists left, report right; verified table full width */
+.graph,.full{grid-column:1/-1}.graph h2{margin:.4rem 0 .2rem}.left>:first-child{margin-top:0}
+.graph pre.mermaid{overflow-x:auto;margin:.2rem 0;padding:0}.graph svg{display:block;margin:0 auto}
+.graph .meta{display:flex;flex-wrap:wrap;gap:0 1.5rem;align-items:baseline}.graph .meta p{margin:.2rem 0}
+.graph .meta details{margin:.2rem 0;min-width:0;max-width:100%}.graph .meta details[open]{flex-basis:100%}
+
+/* LangChain / LangGraph at work: agent trace inside gather, checkpoint table, concept legend (nippo/trace.py) */
+.trace details{border:1px solid #e5e7eb;border-radius:6px;padding:.2rem .6rem;margin:.4rem 0}.trace details summary{font-weight:600}
+details.trace{margin:1rem 0 .4rem}details.trace>summary h2{display:inline;margin:0 .5rem 0 0}details.trace>summary .sub{display:inline}
+.trace table,.cps table,.legend-map table{font-size:.85rem;margin:.3rem 0}.trace p{margin:.3rem 0}.trace ul{margin:.2rem 0}
+.sub{color:#4b5563;font-size:.88rem;margin:.2rem 0}.route{color:#4b5563;font-size:.85rem;margin:.2rem 0 0}
+.start{margin:.6rem 0}.start small{display:block;color:#555;max-width:44rem}details.start summary{color:#4b5563}
+details.start form{margin:.3rem 0 0 1rem}
+
+/* Project review (/review): work area left (table, drafts), chat right; graph strip on top */
+main.rv{grid-template-columns:minmax(420px,7fr) minmax(320px,4fr)}
+.rv nav a{margin-right:.5rem}nav.runs{display:flex;flex-wrap:wrap;gap:.2rem;font-size:.82rem;margin:.3rem 0}
+nav.runs a{border:1px solid #e5e7eb;border-radius:4px;padding:0 .35rem}nav.runs a.on{background:#e0e7ff;border-color:#6366f1}
+.tiles{margin:.4rem 0}.tiles b{font-size:1.1rem}
+.brief{border:1px solid #bfdbfe;background:#f8fbff;border-radius:8px;padding:.1rem .9rem .4rem;margin:.6rem 0}
+.brief h2 small.via,.via{font-weight:400;font-size:.78rem;color:#4b5563}
+table.findings td{vertical-align:middle}table.findings details{margin:0}table.findings tr.grp th{background:#f3f4f6}
+.nudge{display:inline-block;padding:0 .4rem;border-radius:4px;font-size:.82rem;white-space:nowrap}
+.nudge.ok{background:#dcfce7;color:#166534}.nudge.cool{background:#fef3c7;color:#92400e}
+.nudge.none{background:#f3f4f6;color:#4b5563}.nudge.lock{background:#fee2e2;color:#991b1b}
+.row{display:flex;flex-wrap:wrap;gap:.3rem;align-items:center}
+.chat{position:sticky;top:.5rem;border:1px solid #e5e7eb;border-radius:8px;padding:.1rem .8rem .6rem;background:#fff;max-height:calc(100vh - 1rem);overflow:auto}
+.chat ol.log{list-style:none;padding:0;margin:.4rem 0}.chat ol.log li{margin:.35rem 0;padding:.35rem .6rem;border-radius:8px;max-width:92%}
+.chat ol.log li.human{background:#e0e7ff;margin-left:auto}.chat ol.log li.agent{background:#f3f4f6}
+.chat ol.log li p{margin:.1rem 0}.chat .who{font-size:.75rem;color:#4b5563}.chat details pre{font-size:.78rem;max-height:240px;overflow:auto}
+.chat textarea{width:100%;box-sizing:border-box;font:inherit}.chat label{display:block;font-size:.88rem}
+.chips{font-size:.82rem;color:#4b5563;margin:.3rem 0}button.chip{font-size:.8rem;padding:.1rem .5rem;margin:.15rem .15rem .15rem 0;border:1px solid #c7d2fe;background:#eef2ff;border-radius:999px}
+.ask.confirm{margin:.5rem 0}.ask.confirm h3{margin:.4rem 0}
+form.drafts section.draft{border:1px solid #e5e7eb;border-radius:8px;padding:.1rem .8rem .5rem;margin:.6rem 0;background:#fff}
+form.drafts h3{font-size:.98rem;margin:.5rem 0 .2rem}form.drafts textarea{width:100%;box-sizing:border-box;font:inherit}
+.cust{background:#fef2f2;border-left:4px solid #b91c1c;padding:.2rem .6rem;margin:.3rem 0;font-size:.88rem}
+label.ok{display:block;margin:.3rem 0;font-weight:600}
+details.audit>summary h2{display:inline}.audit .cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.8rem}
+.audit ol{padding-left:1.1rem;font-size:.85rem}.audit li{margin:.25rem 0}.audit pre{font-size:.75rem;max-height:220px;overflow:auto}
+@media(max-width:1100px){.audit .cols{grid-template-columns:1fr}}
+nav a.go{background:#15803d;color:#fff;font-weight:600;padding:.3rem .7rem;text-decoration:none}nav a.go:hover{background:#166534}
+@media(max-width:900px){main.rv{display:flex;flex-direction:column}main.rv .right{order:-1}main.rv .left{order:1}main.rv .chat{position:static;max-height:none}}
+.chat ol.log li p{white-space:pre-line}
