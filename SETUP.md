@@ -106,16 +106,14 @@ Tùy chọn `review.json` (copy từ `review.example.json`), chỉ khi muốn đ
 - `send_only`: danh sách mã ticket được phép gửi (ví dụ ticket thử), để giới hạn phạm vi;
 - `limits` đổi số lượt nhắc.
 - `active_statuses` chọn trạng thái cần xét, mặc định là `Open` và `In Progress`.
-- `chat_signals` mặc định bật. Bỏ mục này hoặc dùng `"chat_signals": {}` để quét các space có nhắc mã dự án trong 30 ngày qua.
-  Bỏ `spaces` tương đương `"spaces": "all"`. Công cụ tìm tối đa 2 trang, mỗi trang 100 tin trong các space có tên.
-  Công cụ chọn tối đa 3 space có nhiều tin khớp nhất, ưu tiên tin khớp mới hơn nếu số lượng bằng nhau.
-  Trong từng space, công cụ đọc phản hồi gần đây rồi tìm mã ticket ở tin gốc. Không quét tin nhắn riêng hay nhóm chat.
-  Để chọn cố định 1–3 space có tên, đặt `"spaces": ["spaces/EXAMPLE"]` trong `chat_signals`.
-  Danh sách rỗng hoặc giá trị không hợp lệ sẽ tắt quét. Để chủ động tắt, đặt `"enabled": false`.
-  Mặc định `"lookback_hours": 72` (24–168 giờ). Quét chỉ chạy khi bấm **💬 Quét Chat**.
-  Trong 10 giây, chế độ tự tìm space dùng tối đa 10 lượt gọi cho cả hai bước, danh sách cố định dùng tối đa 6 lượt.
-  Chỉ lưu lần quét mới nhất mỗi dự án ở `data/chat_signals/`, gồm tên hiển thị, cụm khớp và bằng chứng đối chiếu.
-  Người xem trang có thể thấy dữ liệu này. Không lưu nội dung tin.
+- Ở cấp cao nhất, cùng cấp với `projects`, đặt `"chat_mine": {"enabled": true, "lookback_hours": 72}`
+  (mặc định, 24–168 giờ). Dùng `"enabled": false` để tắt **Việc của tôi từ Chat**.
+  **💬 Quét Chat** tìm tối đa 2 trang tin @nhắc bạn và 3 trang tin bạn viết (100 tin/trang) trong mọi space có tên,
+  không cần mã dự án, không đọc tin riêng hay chat nhóm. Giới hạn space của dự án không áp dụng cho bảng cá nhân.
+  Hạn dự kiến tính theo ICT lúc viết tin. Có thể bỏ sót lời hẹn hoặc hiểu sai ý. Hãy mở luồng để xác minh.
+  `data/chat_mine/mine.json` lưu lần quét gần nhất, gồm giờ, liên kết, tên người nhắc và cụm gợi ý,
+  tối đa 100 ký tự lời hẹn của bạn. **Đã xem/xong** chỉ lưu mã tin và giờ ẩn trong tối đa 30 ngày.
+  Dùng thư mục dữ liệu riêng cho từng tài khoản. Đổi khóa M-HUB sẽ làm mất hiệu lực kết quả và các mục đã ẩn.
 - `handoff_statuses` trong từng mục của `projects` chọn trạng thái và ghi chú cho **Chờ bàn giao / nghiệm thu**.
   Thay `DEMO` trong mẫu bằng mã dự án và dùng đúng tên trạng thái trên Backlog. Bỏ trường này để xem mọi
   trạng thái chưa đóng ngoài phạm vi trạng thái đang xét. Đặt `{}` để không liệt kê ticket nào.

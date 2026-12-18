@@ -155,7 +155,7 @@ def _spawn(rs: ReviewSite, run: str, kind: str, step: str, work: Callable[[Say],
             msg = Err(f"Không chạy được ({type(exc).__name__}: {str(exc)[:300]}). Sửa lỗi rồi bấm lại; chi tiết ở terminal.")
         finally:
             if msg:
-                rs.flash[run] = msg
+                rs.flash[run or "_"] = msg
             rs.job["running"] = False
     threading.Thread(target=go, name=f"review-{kind}", daemon=True).start()
     return ""
@@ -193,6 +193,16 @@ def act(rs: ReviewSite, form: dict[str, list[str]], run: str) -> tuple[str, str]
         run = new_run_id(project)
         return _spawn(rs, run, "start", f"Bắt đầu review {project}…",
                       lambda say: _stream(rs, {"run_id": run, "project": project}, run, say)), run
+    if action == "scan_chat" and not run and config.chat_mine(rs.root).enabled:
+        return _spawn(rs, run, action, "Đang quét Chat…", lambda say: _scan_chat(rs, {}, say)), run
+    if action == "chat_mine_dismiss":
+        from nippo.review.chat_mine_store import dismiss
+
+        if run and (not RUN_ID.fullmatch(run) or run not in rs.runs()):
+            return Warn("Không thấy lượt review này."), ""
+        if dismiss(rs.root, config.chat_mine(rs.root), _one(form, "message_id")):
+            return "Đã ẩn mục này trên máy.", run
+        return Warn("Mục này không còn trong danh sách."), run
     if not RUN_ID.fullmatch(run) or run not in rs.runs():
         return Warn("Không thấy lượt review này."), ""
     if rs.busy(run):
@@ -210,8 +220,8 @@ def act(rs: ReviewSite, form: dict[str, list[str]], run: str) -> tuple[str, str]
     if pending is None:
         return Warn("Bước này không còn chờ bạn (đã xử lý ở tab khác hoặc đã sang bước mới). Không làm gì; xem lại trang."), run
     if action == "scan_chat" and pending.value.get("stage") == "review":
-        if not config.project(rs.root, st.values["project"]).chat_signals.enabled:
-            return Warn("Dự án chưa bật quét Chat."), run
+        if not config.chat_mine(rs.root).enabled:
+            return Warn("Quét Chat đang tắt (chat_mine.enabled trong review.json)."), run
         return _spawn(rs, run, action, "Đang quét Chat…", lambda say: _scan_chat(rs, st.values, say)), run
     decision, kind = _decision(form, pending.value.get("stage", ""))
     if decision is None:
@@ -230,22 +240,19 @@ def act(rs: ReviewSite, form: dict[str, list[str]], run: str) -> tuple[str, str]
 def _scan_chat(rs: ReviewSite, state: dict, say: Say) -> str:
     import asyncio
 
-    from nippo.review import chat_signal_store, chat_signals
-    from nippo.review.source import load_snapshot
+    from nippo.review import chat_mine, chat_mine_store
 
-    cfg = config.project(rs.root, state["project"])
-    if not cfg.chat_signals.enabled:
-        return Warn("Dự án chưa bật quét Chat.")
-    snap = load_snapshot(state["snapshot"], state["snapshot_hash"])
-    if snap["project"] != cfg.key:
-        return Warn("Snapshot không thuộc dự án này.")
-    chat = rs.make_deps(say).chat
-    source = chat(cfg.key) if chat else None
-    result = asyncio.run(chat_signals.scan(source, cfg, snap, config.backlog_url(rs.root)))
-    chat_signal_store.save(rs.root, cfg, result)
-    if result.coverage == "partial":
-        return Warn("Chưa quét đủ. Xem Tín hiệu bàn giao từ Chat.")
-    return f"Đã quét Chat · {len(result.signals)} tín hiệu cần xác minh."
+    mine = config.chat_mine(rs.root)
+    try:
+        say(step="Đang tìm việc của bạn trong Chat…")
+        chat = rs.make_deps(say).chat
+        source = chat(state.get("project", "")) if chat else None
+        personal = asyncio.run(chat_mine.scan(source, mine))
+        visible = chat_mine_store.save(rs.root, mine, personal)
+    except Exception:  # noqa: BLE001 - never log private payloads
+        return Warn("Không cập nhật được việc của bạn từ Chat.")
+    msg = f"Đã quét Chat · {len(visible.items)} việc của bạn"
+    return Warn(msg + " · Chưa quét đủ.") if personal.coverage == "partial" else msg
 
 
 def _remind(rs: ReviewSite, cmd: Command, run: str, v: dict, key: str) -> str:

@@ -13,7 +13,7 @@ import logging
 import re
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -22,32 +22,9 @@ DEFAULT_ACTIVE = ("Open", "In Progress")
 LANGS = ("ja", "vi")
 
 
-@dataclass(frozen=True)
-class ChatSignals:
-    enabled: bool = True
-    spaces: Literal["all"] | tuple[str, ...] = "all"
-    lookback_hours: int = 72
-
-
 def named_space(space: Any) -> bool:
     return (isinstance(space, str) and bool(re.fullmatch(r"spaces/[A-Za-z0-9_-]+", space))
             and not re.match(r"spaces/(?:dm|direct)", space, re.IGNORECASE))
-
-
-def chat_settings(raw: Any) -> ChatSignals:
-    if raw is None:
-        return ChatSignals()
-    if not isinstance(raw, dict):
-        return ChatSignals(enabled=False)
-    spaces = raw.get("spaces", "all")
-    hours = raw.get("lookback_hours")
-    hours = max(24, min(168, hours)) if type(hours) is int else 72
-    enabled = raw.get("enabled", True) is True
-    if spaces == "all":
-        return ChatSignals(enabled, "all", hours)
-    if not isinstance(spaces, list) or not 1 <= len(spaces) <= 3 or not all(map(named_space, spaces)):
-        return ChatSignals(enabled=False)
-    return ChatSignals(enabled, tuple(dict.fromkeys(spaces)), hours)
 
 
 @dataclass(frozen=True)
@@ -73,7 +50,6 @@ class ProjectCfg:
     active_statuses: tuple[str, ...] = DEFAULT_ACTIVE
     limits: Limits = field(default_factory=Limits)
     handoff_statuses: dict[str, str] | None = None
-    chat_signals: ChatSignals = field(default_factory=ChatSignals)
 
     def send_lock(self, key: str = "") -> str:
         """Why a real send is refused for this project / issue ("" = allowed by config)."""
@@ -84,8 +60,6 @@ class ProjectCfg:
     def as_dict(self) -> dict[str, Any]:
         d = asdict(self)
         d["send_only"], d["active_statuses"] = list(self.send_only), list(self.active_statuses)
-        if self.chat_signals.spaces != "all":
-            d["chat_signals"]["spaces"] = list(self.chat_signals.spaces)
         return d
 
 
@@ -127,7 +101,7 @@ def project(root: Path, key: str) -> ProjectCfg:
     return ProjectCfg(key, declared=True, customer_visible=raw.get("customer_visible", True) is not False, lang=lang,
                       send_only=only, note=str(raw.get("note", ""))[:200],
                       active_statuses=own or active, handoff_statuses=handoffs,
-                      limits=_limits(raw.get("limits"), limits), chat_signals=chat_settings(raw.get("chat_signals")))
+                      limits=_limits(raw.get("limits"), limits))
 
 
 def backlog_url(root: Path) -> str | None:
@@ -150,4 +124,18 @@ def from_dict(d: dict[str, Any]) -> ProjectCfg:
     """Back from the checkpoint (State.scope)."""
     return ProjectCfg(d["key"], d.get("declared", False), d.get("customer_visible", True), d.get("lang", "ja"),
                       tuple(d.get("send_only", ())), d.get("note", ""), tuple(d.get("active_statuses", DEFAULT_ACTIVE)),
-                      Limits(**d.get("limits", {})), d.get("handoff_statuses"), chat_settings(d.get("chat_signals")))
+                      Limits(**d.get("limits", {})), d.get("handoff_statuses"))
+
+
+@dataclass(frozen=True)
+class ChatMine:
+    enabled: bool = True
+    lookback_hours: int = 72
+
+
+def chat_mine(root: Path) -> ChatMine:
+    raw = load(root).get("chat_mine", {})
+    if not isinstance(raw, dict):
+        return ChatMine(False)
+    hours = raw.get("lookback_hours")
+    return ChatMine(raw.get("enabled", True) is True, max(24, min(hours, 168)) if type(hours) is int else 72)

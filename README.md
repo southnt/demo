@@ -4,7 +4,7 @@ App web chạy trên máy bạn (127.0.0.1), giúp trưởng nhóm review dự �
 
 - tìm ticket trễ hạn hoặc thiếu thông tin;
 - hỏi agent về tình hình một ticket, kèm trích dẫn Google Chat;
-- quét thủ công các phòng Chat đã chọn để tìm tín hiệu bàn giao cần xác minh
+- liệt kê tin @nhắc bạn và lời hẹn có hạn của bạn trong Google Chat (**Việc của tôi từ Chat**)
 - đổi phạm vi review, có bước xác nhận;
 - soạn lời nhắc để người duyệt quyết định có gửi hay không.
 
@@ -91,15 +91,13 @@ Cách này khác Project Review: trong Project Review, Python gọi M-HUB bằng
 | `nippo/static/` | CSS/JS, font và mermaid đi kèm (xem `VENDOR.md`); trang không tải gì từ Internet |
 | `DESIGN.md` | Quy ước giao diện |
 
-## Tín hiệu bàn giao từ Chat
+## Việc của tôi từ Chat
 
-Tính năng mặc định bật. Bấm **💬 Quét Chat** để quét các space có nhắc mã dự án trong 30 ngày qua.
-Công cụ chọn tối đa 3 space có nhiều tin khớp nhất rồi đọc phản hồi gần đây trong từng space.
-Phản hồi có thể nằm trong luồng cũ và không cần lặp lại mã ticket ở tin gốc. Bảng hiển thị số space đã quét.
-Xem mục 7 trong SETUP.md để giới hạn ở 1–3 space hoặc tắt quét cho từng dự án.
-Chat chỉ cho biết có người đã nói; chưa chứng minh việc đã làm hay đã bàn giao.
-Bấm 💬 trong **Việc cần làm** để xem bằng chứng. Kiểm tra tin gốc trước khi quyết định. Nếu thấy **Chưa quét đủ**,
-có thể còn tin chưa đọc. Quét thủ công không gọi model, không thay đổi ticket hay quyền nhắc.
+Bấm **💬 Quét Chat** trên `/review` để tìm tin @nhắc và lời hẹn có hạn của bạn trong mọi space có tên.
+Không cần mã dự án, không gồm tin riêng hay chat nhóm.
+Mặc định là `"chat_mine": {"enabled": true, "lookback_hours": 72}` ở cấp cao nhất của `review.json` (24–168 giờ).
+Đặt `enabled` thành `false` để tắt riêng. Hạn theo ICT là ước tính. Tin trả lời không xác nhận đã làm xong.
+**Đã xem/xong** chỉ ẩn cục bộ trong 30 ngày. Xem SETUP.md để biết dữ liệu được lưu.
 
 ## An toàn dữ liệu
 
