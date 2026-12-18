@@ -13,7 +13,7 @@ import logging
 import re
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 logger = logging.getLogger(__name__)
 
@@ -24,22 +24,30 @@ LANGS = ("ja", "vi")
 
 @dataclass(frozen=True)
 class ChatSignals:
-    enabled: bool = False
-    spaces: tuple[str, ...] = ()
+    enabled: bool = True
+    spaces: Literal["all"] | tuple[str, ...] = "all"
     lookback_hours: int = 72
 
 
+def named_space(space: Any) -> bool:
+    return (isinstance(space, str) and bool(re.fullmatch(r"spaces/[A-Za-z0-9_-]+", space))
+            and not re.match(r"spaces/(?:dm|direct)", space, re.IGNORECASE))
+
+
 def chat_settings(raw: Any) -> ChatSignals:
-    if not isinstance(raw, dict):
+    if raw is None:
         return ChatSignals()
-    spaces = raw.get("spaces")
+    if not isinstance(raw, dict):
+        return ChatSignals(enabled=False)
+    spaces = raw.get("spaces", "all")
     hours = raw.get("lookback_hours")
     hours = max(24, min(168, hours)) if type(hours) is int else 72
-    if (not isinstance(spaces, list) or not 1 <= len(spaces) <= 3
-            or any(not isinstance(s, str) or not re.fullmatch(r"spaces/[A-Za-z0-9_-]+", s)
-                   or re.match(r"spaces/(?:dm|direct_message)", s, re.IGNORECASE) for s in spaces)):
-        return ChatSignals()
-    return ChatSignals(raw.get("enabled") is True, tuple(dict.fromkeys(spaces)), hours)
+    enabled = raw.get("enabled", True) is True
+    if spaces == "all":
+        return ChatSignals(enabled, "all", hours)
+    if not isinstance(spaces, list) or not 1 <= len(spaces) <= 3 or not all(map(named_space, spaces)):
+        return ChatSignals(enabled=False)
+    return ChatSignals(enabled, tuple(dict.fromkeys(spaces)), hours)
 
 
 @dataclass(frozen=True)
@@ -76,7 +84,8 @@ class ProjectCfg:
     def as_dict(self) -> dict[str, Any]:
         d = asdict(self)
         d["send_only"], d["active_statuses"] = list(self.send_only), list(self.active_statuses)
-        d["chat_signals"]["spaces"] = list(self.chat_signals.spaces)
+        if self.chat_signals.spaces != "all":
+            d["chat_signals"]["spaces"] = list(self.chat_signals.spaces)
         return d
 
 

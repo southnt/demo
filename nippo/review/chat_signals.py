@@ -10,13 +10,16 @@ from datetime import UTC, datetime, timedelta
 
 from nippo.links import chat_url, valid_base
 from nippo.review.chat import LOOKBACK_DAYS, PAGE, ChatLimit, ChatSource, Spend, label
-from nippo.review.config import ProjectCfg
+from nippo.review.config import ProjectCfg, named_space
 from nippo.review.rules import fold
 from nippo.sources import ICT, has_secret
 
 TOOLS = frozenset({"list_messages", "search_messages"})
-DEADLINE = 10
+DEADLINE = 20      # one named-space scan: up to 6 calls of ~2 s each (measured live, 2026-12-18)
+ALL_DEADLINE = 40  # all-spaces scan: up to 10 calls
 VERSION = 1
+ALL_BUDGET = 10
+MAX_SPACES = 3
 PHRASES = {
     "ready_for_test": ("test lại giúp em", "nhờ test lại", "test lại được rồi", "sẵn sàng để test",
                        "please retest", "ready for retest", "ready for testing", "ready to test",
@@ -80,10 +83,10 @@ def root_key(body: str, base: str | None = None) -> str:
     return key
 
 
-def thread_link(thread_id: str, spaces: tuple[str, ...]) -> str:
+def thread_link(thread_id: str, spaces: tuple[str, ...] | str) -> str:
     space, _, suffix = thread_id.partition("/threads/")
     url = chat_url(f"{space}/messages/{suffix}.{suffix}")
-    if space not in spaces or not url:
+    if not named_space(space) or (spaces != "all" and space not in spaces) or not url:
         raise ValueError("Invalid Chat thread")
     return url + "?cls=10"
 
@@ -111,6 +114,7 @@ class ChatSignal:
     key: str
     category: str
     phrase: str
+    space_id: str
     message_id: str
     thread_id: str
     time: str
@@ -130,6 +134,8 @@ class Result:
     coverage: str
     reasons: tuple[str, ...]
     signals: tuple[ChatSignal, ...]
+    discovered_spaces: tuple[str, ...] = ()
+    scanned_count: int = 0
 
 
 @dataclass(frozen=True)
@@ -153,9 +159,13 @@ class Projection:
     hits: dict[str, Hit] = field(default_factory=dict)
     roots: dict[str, str] = field(default_factory=dict)
     reasons: set[str] = field(default_factory=set)
+    discovered_spaces: tuple[str, ...] = ()
+    scanned: set[str] = field(default_factory=set)
 
-    def message(self, m: dict, space: str, me: str | None, discover: bool) -> None:
+    def message(self, m: dict, space: str, me: str | None, discover: bool, thread: str) -> None:
         mid, tid = m["messageId"], m["threadId"]
+        if not named_space(space) or (thread and tid != thread):
+            raise ValueError
         ids = re.fullmatch(re.escape(space) + r"/messages/([\w-]+)\.([\w-]+)", mid, re.ASCII)
         if (not ids or tid != space + "/threads/" + ids[1]
                 or m.get("conversationType", "NAMED_SPACE") != "NAMED_SPACE"):
@@ -171,14 +181,16 @@ class Projection:
             return
         if ids[1] == ids[2] or (discover and m.get("threadedReply") is not True):
             raise ValueError
-        if not discover or not safe:
+        if not discover:
             return
         at = datetime.fromisoformat(m["createTime"])
         if not at.tzinfo:
             raise ValueError
         at = at.astimezone(ICT)
+        if not self.start <= at <= self.end:
+            return
         sender = m.get("sender") or {}
-        if not self.start <= at <= self.end or sender.get("userType") != "HUMAN":
+        if not safe or sender.get("userType") != "HUMAN":
             return
         name = sender.get("displayName") or ""
         if has_secret(name):
@@ -193,20 +205,22 @@ class Projection:
             comparable = display == " ".join(name.split())
             self.hits[mid] = Hit(mid, tid, at, display, comparable, *matched, mentioned, next(iter(keys), ""))
 
-    def page(self, data, space, me, discover):
+    def page(self, data, project):
         if isinstance(data, dict) and (data.get("code") == 429 or data.get("status") == "RESOURCE_EXHAUSTED"):
             raise ChatLimit("rate")
+        if isinstance(data, dict) and not data.keys() & {"messages", "error", "code", "status"}:
+            data = {**data, "messages": []}  # an empty last page comes back as {} (checked live, 2026-12-18)
         if (not isinstance(data, dict) or "error" in data or not isinstance(data.get("messages"), list)
                 or data.get("conversationType", "NAMED_SPACE") != "NAMED_SPACE"):
             raise ChatLimit("down")
-        for m in data["messages"]:
-            try:
-                self.message(m, space, me, discover)
-            except (ValueError, TypeError, KeyError, AttributeError, OverflowError):
-                self.reasons.add("malformed")
         token = data.get("nextPageToken") or ""
         if not isinstance(token, str):
             raise ChatLimit("down")
+        for m in data["messages"]:
+            try:
+                project(m)
+            except (ValueError, TypeError, KeyError, AttributeError, OverflowError):
+                self.reasons.add("malformed")
         return token
 
 
@@ -220,11 +234,49 @@ def utc(at):
     return at.astimezone(UTC).isoformat().replace("+00:00", "Z")
 
 
+async def discover_spaces(source: ChatSource, key: str, p: Projection, spend: Spend) -> tuple[str, ...]:
+    # Only project-key search metadata participates in ranking. Never seed hits or roots here.
+    matches: dict[str, dict[str, datetime]] = {}
+
+    def record(m):
+        mid = m["messageId"]
+        space, _, suffix = mid.partition("/messages/")
+        if not re.fullmatch(r"spaces/[A-Za-z0-9_-]+", space):
+            raise ValueError
+        if not named_space(space) or m.get("conversationType", "NAMED_SPACE") != "NAMED_SPACE":
+            return
+        at = datetime.fromisoformat(m["createTime"])
+        if not at.tzinfo or not re.fullmatch(r"[\w-]+(?:\.[\w-]+)?", suffix, re.ASCII):
+            raise ValueError
+        matches.setdefault(space, {})[mid] = at
+
+    params = {"conversationTypes": ["NAMED_SPACE"], "keywords": [key],
+              "startTime": utc(p.end - timedelta(days=30))}
+    args = {"searchParameters": params, "pageSize": 100}
+    for _ in range(2):
+        token = await read(source, "search_messages", args, spend, lambda data: p.page(data, record))
+        if not token:
+            break
+        args = args | {"pageToken": token}
+    else:
+        p.reasons.add("more_pages")
+
+    ranked = sorted(matches, key=lambda s: (len(matches[s]), max(matches[s].values())), reverse=True)
+    if len(ranked) > MAX_SPACES:
+        p.reasons.add("more_spaces")
+    return tuple(ranked[:MAX_SPACES])
+
+
 async def retrieve(source: ChatSource, cfg: ProjectCfg, p: Projection) -> None:
-    spend = Spend()
+    spaces = cfg.chat_signals.spaces
+    if spaces == "all":
+        spend = Spend(budget=ALL_BUDGET)
+        spaces = p.discovered_spaces = await discover_spaces(source, cfg.key, p, spend)
+    else:
+        spend = Spend()
 
     async def page(space, token="", *, search=False, thread=""):
-        params = {"conversationId": space}
+        params = {"conversationId": space}  # list_messages rejects conversationTypes (HTTP 400, checked live)
         if search:
             params.update(keywords=[cfg.key], conversationTypes=["NAMED_SPACE"],
                           startTime=utc(p.end - timedelta(days=LOOKBACK_DAYS)))
@@ -236,12 +288,20 @@ async def retrieve(source: ChatSource, cfg: ProjectCfg, p: Projection) -> None:
         args["pageSize"] = PAGE
         if token:
             args["pageToken"] = token
-        return await read(source, "search_messages" if search else "list_messages", args, spend,
-                          lambda data: p.page(data, space, source.user_id, not search and not thread))
 
-    # First page of every configured room before taking second pages.
-    pages = deque((s, "") for s in cfg.chat_signals.spaces)
-    while pages and spend.calls < 3:
+        def project(m):
+            p.message(m, space, source.user_id, not (search or thread), thread)
+
+        nxt = await read(source, "search_messages" if search else "list_messages", args, spend,
+                         lambda data: p.page(data, project))
+        if not search and not thread:
+            p.scanned.add(space)
+        return nxt
+
+    # Reserve three recent-message pages independently of the discovery cost.
+    pages = deque((s, "") for s in spaces)
+    list_start = spend.calls
+    while pages and spend.calls - list_start < 3:
         space, token = pages.popleft()
         if nxt := await page(space, token):
             pages.append((space, nxt))
@@ -249,7 +309,7 @@ async def retrieve(source: ChatSource, cfg: ProjectCfg, p: Projection) -> None:
         p.reasons.add("more_pages")
 
     threads = list(dict.fromkeys(h.tid for h in ordered(p)))
-    searches = deque((s, "") for s in cfg.chat_signals.spaces
+    searches = deque((s, "") for s in spaces
                      if any(t.startswith(s + "/") and t not in p.roots for t in threads))
     for _ in range(max(2, len(searches))):
         if not searches:
@@ -277,11 +337,12 @@ async def scan(source: ChatSource | None, cfg: ProjectCfg, snap: dict, base: str
     settings = cfg.chat_signals
     if not settings.enabled or not settings.spaces:
         return Result(end.isoformat(), "disabled", (), ())
+    issues = tickets(cfg, snap)
     p = Projection(end - timedelta(hours=settings.lookback_hours), end, base)
     try:
         if source is None:
             raise ChatLimit("disconnected")
-        async with asyncio.timeout(DEADLINE):
+        async with asyncio.timeout(ALL_DEADLINE if settings.spaces == "all" else DEADLINE):
             await retrieve(source, cfg, p)
     except TimeoutError:
         p.reasons.add("timeout")
@@ -289,15 +350,16 @@ async def scan(source: ChatSource | None, cfg: ProjectCfg, snap: dict, base: str
         p.reasons.add(exc.why if exc.why in {"rate", "budget", "timeout", "disconnected"} else "down")
 
     coverage = "partial" if p.reasons else "complete"
-    issues = tickets(cfg, snap)
     signals = []
     for h in ordered(p):
         key = p.roots.get(h.tid)
         if key not in issues or (h.reply_key and h.reply_key != key):
             continue
         i = issues[key]
-        link = thread_link(h.tid, settings.spaces)
-        signals.append(ChatSignal(cfg.key, key, h.category, h.phrase, h.mid, h.tid, h.at.isoformat(), h.sender,
+        link = thread_link(h.tid, p.discovered_spaces if settings.spaces == "all" else settings.spaces)
+        signals.append(ChatSignal(cfg.key, key, h.category, h.phrase, h.tid.partition("/threads/")[0],
+                                  h.mid, h.tid, h.at.isoformat(), h.sender,
                                   relationship(h.sender, i.get("assignee")), h.mentions_me, i["status"],
                                   i.get("updated", ""), link, VERSION, coverage))
-    return Result(end.isoformat(), coverage, tuple(sorted(p.reasons)), tuple(signals))
+    return Result(end.isoformat(), coverage, tuple(sorted(p.reasons)), tuple(signals),
+                  p.discovered_spaces, len(p.scanned) if settings.spaces == "all" else 0)

@@ -106,10 +106,14 @@ Tùy chọn `review.json` (copy từ `review.example.json`), chỉ khi muốn đ
 - `send_only`: danh sách mã ticket được phép gửi (ví dụ ticket thử), để giới hạn phạm vi;
 - `limits` đổi số lượt nhắc.
 - `active_statuses` chọn trạng thái cần xét, mặc định là `Open` và `In Progress`.
-- `chat_signals` mặc định tắt. Trong từng dự án, dùng
-  `"chat_signals": {"enabled": true, "spaces": ["spaces/EXAMPLE"], "lookback_hours": 72}`.
-  Thay ví dụ bằng ID của 1–3 phòng Chat có tên được phép đọc. Không khai báo cuộc trò chuyện riêng.
-  Mặc định đọc 72 giờ, giới hạn 24–168 giờ. Nút **💬 Quét Chat** dùng tối đa 6 lượt gọi trong 10 giây.
+- `chat_signals` mặc định bật. Bỏ mục này hoặc dùng `"chat_signals": {}` để quét các space có nhắc mã dự án trong 30 ngày qua.
+  Bỏ `spaces` tương đương `"spaces": "all"`. Công cụ tìm tối đa 2 trang, mỗi trang 100 tin trong các space có tên.
+  Công cụ chọn tối đa 3 space có nhiều tin khớp nhất, ưu tiên tin khớp mới hơn nếu số lượng bằng nhau.
+  Trong từng space, công cụ đọc phản hồi gần đây rồi tìm mã ticket ở tin gốc. Không quét tin nhắn riêng hay nhóm chat.
+  Để chọn cố định 1–3 space có tên, đặt `"spaces": ["spaces/EXAMPLE"]` trong `chat_signals`.
+  Danh sách rỗng hoặc giá trị không hợp lệ sẽ tắt quét. Để chủ động tắt, đặt `"enabled": false`.
+  Mặc định `"lookback_hours": 72` (24–168 giờ). Quét chỉ chạy khi bấm **💬 Quét Chat**.
+  Trong 10 giây, chế độ tự tìm space dùng tối đa 10 lượt gọi cho cả hai bước, danh sách cố định dùng tối đa 6 lượt.
   Chỉ lưu lần quét mới nhất mỗi dự án ở `data/chat_signals/`, gồm tên hiển thị, cụm khớp và bằng chứng đối chiếu.
   Người xem trang có thể thấy dữ liệu này. Không lưu nội dung tin.
 - `handoff_statuses` trong từng mục của `projects` chọn trạng thái và ghi chú cho **Chờ bàn giao / nghiệm thu**.

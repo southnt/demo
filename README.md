@@ -93,7 +93,11 @@ Cách này khác Project Review: trong Project Review, Python gọi M-HUB bằng
 
 ## Tín hiệu bàn giao từ Chat
 
-Khi bật cho dự án (SETUP.md mục 7), bấm **💬 Quét Chat** để tìm thông báo sửa, đẩy mã, triển khai hoặc đề nghị test lại.
+Tính năng mặc định bật. Bấm **💬 Quét Chat** để quét các space có nhắc mã dự án trong 30 ngày qua.
+Công cụ chọn tối đa 3 space có nhiều tin khớp nhất rồi đọc phản hồi gần đây trong từng space.
+Phản hồi có thể nằm trong luồng cũ và không cần lặp lại mã ticket ở tin gốc. Bảng hiển thị số space đã quét.
+Xem mục 7 trong SETUP.md để giới hạn ở 1–3 space hoặc tắt quét cho từng dự án.
+Chat chỉ cho biết có người đã nói; chưa chứng minh việc đã làm hay đã bàn giao.
 Bấm 💬 trong **Việc cần làm** để xem bằng chứng. Kiểm tra tin gốc trước khi quyết định. Nếu thấy **Chưa quét đủ**,
 có thể còn tin chưa đọc. Quét thủ công không gọi model, không thay đổi ticket hay quyền nhắc.
 

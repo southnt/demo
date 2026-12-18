@@ -10,7 +10,7 @@ from nippo.sources import ICT
 REASONS = {"budget": "hết lượt gọi", "rate": "chạm giới hạn lượt gọi mỗi phút",
            "timeout": "quá thời gian", "down": "không đọc được Google Chat",
            "disconnected": "chưa kết nối Google Chat", "more_pages": "còn trang tin chưa đọc",
-           "root_missing": "thiếu tin gốc", "malformed": "dữ liệu không hợp lệ"}
+           "more_spaces": "còn space chưa quét", "root_missing": "thiếu tin gốc", "malformed": "dữ liệu không hợp lệ"}
 REL = {"assignee_verified": "trùng tên người phụ trách", "other": "tên trên Chat chưa khớp người phụ trách (có thể cùng một người)",
        "unknown": "chưa rõ quan hệ với người phụ trách"}
 
@@ -43,17 +43,23 @@ def panel(root, cfg, snap, base, form):
     head = ('<section id="chat-signals" class="tablecard planning"><h2>Tín hiệu bàn giao từ Chat</h2>'
             '<p class="sub">Chat chỉ cho biết có người đã nói; chưa chứng minh việc đã làm hay đã bàn giao.</p>')
     if not cfg.chat_signals.enabled:
-        return (head + '<p class="sub">Trong review.json, đặt chat_signals.enabled thành true và khai báo '
-                'spaces cho dự án.</p></section>', frozenset())
+        return (head + '<p class="sub">Quét Chat đang tắt. Kiểm tra chat_signals.enabled và '
+                'chat_signals.spaces trong review.json.</p></section>', frozenset())
     if form:
         head += f'<form method="post" action="/review/act">{form}<button class="go">💬 Quét Chat</button></form>'
     hours = cfg.chat_signals.lookback_hours
     head += f'<p class="sub">Toàn dự án · {hours} giờ qua · Chỉ lưu lần quét mới nhất</p>'
+    if cfg.chat_signals.spaces == "all":
+        head += '<p class="sub">Phạm vi: quét các space có nhắc mã dự án trong 30 ngày qua.</p>'
     try:
         result = chat_signal_store.load(root, cfg)
         if result is None:
             return head + "<p>Chưa quét với cấu hình này.</p></section>", frozenset()
         head += f'<p class="sub">Quét lúc {_time(result.scanned_at)}</p>'
+        if cfg.chat_signals.spaces == "all":
+            head += f'<p class="sub">Đã quét {result.scanned_count} space.</p>'
+            if not result.discovered_spaces and result.coverage == "complete":
+                return head + "<p>Trong lần quét này, chưa thấy space nào nhắc mã dự án trong 30 ngày.</p></section>", frozenset()
         if result.coverage == "partial":
             why = ", ".join(REASONS[r] for r in result.reasons)
             head += f'<p class="warn">Chưa quét đủ: {esc(why)}</p>'
