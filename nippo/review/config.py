@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
@@ -19,6 +20,26 @@ logger = logging.getLogger(__name__)
 FILE = "review.json"
 DEFAULT_ACTIVE = ("Open", "In Progress")
 LANGS = ("ja", "vi")
+
+
+@dataclass(frozen=True)
+class ChatSignals:
+    enabled: bool = False
+    spaces: tuple[str, ...] = ()
+    lookback_hours: int = 72
+
+
+def chat_settings(raw: Any) -> ChatSignals:
+    if not isinstance(raw, dict):
+        return ChatSignals()
+    spaces = raw.get("spaces")
+    hours = raw.get("lookback_hours")
+    hours = max(24, min(168, hours)) if type(hours) is int else 72
+    if (not isinstance(spaces, list) or not 1 <= len(spaces) <= 3
+            or any(not isinstance(s, str) or not re.fullmatch(r"spaces/[A-Za-z0-9_-]+", s)
+                   or re.match(r"spaces/(?:dm|direct_message)", s, re.IGNORECASE) for s in spaces)):
+        return ChatSignals()
+    return ChatSignals(raw.get("enabled") is True, tuple(dict.fromkeys(spaces)), hours)
 
 
 @dataclass(frozen=True)
@@ -44,6 +65,7 @@ class ProjectCfg:
     active_statuses: tuple[str, ...] = DEFAULT_ACTIVE
     limits: Limits = field(default_factory=Limits)
     handoff_statuses: dict[str, str] | None = None
+    chat_signals: ChatSignals = field(default_factory=ChatSignals)
 
     def send_lock(self, key: str = "") -> str:
         """Why a real send is refused for this project / issue ("" = allowed by config)."""
@@ -54,6 +76,7 @@ class ProjectCfg:
     def as_dict(self) -> dict[str, Any]:
         d = asdict(self)
         d["send_only"], d["active_statuses"] = list(self.send_only), list(self.active_statuses)
+        d["chat_signals"]["spaces"] = list(self.chat_signals.spaces)
         return d
 
 
@@ -95,7 +118,7 @@ def project(root: Path, key: str) -> ProjectCfg:
     return ProjectCfg(key, declared=True, customer_visible=raw.get("customer_visible", True) is not False, lang=lang,
                       send_only=only, note=str(raw.get("note", ""))[:200],
                       active_statuses=own or active, handoff_statuses=handoffs,
-                      limits=_limits(raw.get("limits"), limits))
+                      limits=_limits(raw.get("limits"), limits), chat_signals=chat_settings(raw.get("chat_signals")))
 
 
 def backlog_url(root: Path) -> str | None:
@@ -118,4 +141,4 @@ def from_dict(d: dict[str, Any]) -> ProjectCfg:
     """Back from the checkpoint (State.scope)."""
     return ProjectCfg(d["key"], d.get("declared", False), d.get("customer_visible", True), d.get("lang", "ja"),
                       tuple(d.get("send_only", ())), d.get("note", ""), tuple(d.get("active_statuses", DEFAULT_ACTIVE)),
-                      Limits(**d.get("limits", {})), d.get("handoff_statuses"))
+                      Limits(**d.get("limits", {})), d.get("handoff_statuses"), chat_settings(d.get("chat_signals")))

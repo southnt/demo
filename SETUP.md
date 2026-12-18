@@ -106,6 +106,12 @@ Tùy chọn `review.json` (copy từ `review.example.json`), chỉ khi muốn đ
 - `send_only`: danh sách mã ticket được phép gửi (ví dụ ticket thử), để giới hạn phạm vi;
 - `limits` đổi số lượt nhắc.
 - `active_statuses` chọn trạng thái cần xét, mặc định là `Open` và `In Progress`.
+- `chat_signals` mặc định tắt. Trong từng dự án, dùng
+  `"chat_signals": {"enabled": true, "spaces": ["spaces/EXAMPLE"], "lookback_hours": 72}`.
+  Thay ví dụ bằng ID của 1–3 phòng Chat có tên được phép đọc. Không khai báo cuộc trò chuyện riêng.
+  Mặc định đọc 72 giờ, giới hạn 24–168 giờ. Nút **💬 Quét Chat** dùng tối đa 6 lượt gọi trong 10 giây.
+  Chỉ lưu lần quét mới nhất mỗi dự án ở `data/chat_signals/`, gồm tên hiển thị, cụm khớp và bằng chứng đối chiếu.
+  Người xem trang có thể thấy dữ liệu này. Không lưu nội dung tin.
 - `handoff_statuses` trong từng mục của `projects` chọn trạng thái và ghi chú cho **Chờ bàn giao / nghiệm thu**.
   Thay `DEMO` trong mẫu bằng mã dự án và dùng đúng tên trạng thái trên Backlog. Bỏ trường này để xem mọi
   trạng thái chưa đóng ngoài phạm vi trạng thái đang xét. Đặt `{}` để không liệt kê ticket nào.

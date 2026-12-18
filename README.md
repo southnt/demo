@@ -4,6 +4,7 @@ App web chạy trên máy bạn (127.0.0.1), giúp trưởng nhóm review dự �
 
 - tìm ticket trễ hạn hoặc thiếu thông tin;
 - hỏi agent về tình hình một ticket, kèm trích dẫn Google Chat;
+- quét thủ công các phòng Chat đã chọn để tìm tín hiệu bàn giao cần xác minh
 - đổi phạm vi review, có bước xác nhận;
 - soạn lời nhắc để người duyệt quyết định có gửi hay không.
 
@@ -89,6 +90,12 @@ Cách này khác Project Review: trong Project Review, Python gọi M-HUB bằng
 | `nippo/` | 日報 Agent (báo cáo ngày) và server web dùng chung |
 | `nippo/static/` | CSS/JS, font và mermaid đi kèm (xem `VENDOR.md`); trang không tải gì từ Internet |
 | `DESIGN.md` | Quy ước giao diện |
+
+## Tín hiệu bàn giao từ Chat
+
+Khi bật cho dự án (SETUP.md mục 7), bấm **💬 Quét Chat** để tìm thông báo sửa, đẩy mã, triển khai hoặc đề nghị test lại.
+Bấm 💬 trong **Việc cần làm** để xem bằng chứng. Kiểm tra tin gốc trước khi quyết định. Nếu thấy **Chưa quét đủ**,
+có thể còn tin chưa đọc. Quét thủ công không gọi model, không thay đổi ticket hay quyền nhắc.
 
 ## An toàn dữ liệu
 

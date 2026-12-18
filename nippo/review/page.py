@@ -11,7 +11,7 @@ from collections.abc import Callable
 from typing import Any
 
 from nippo.agent import ModelConfigError, configured_model, provider_label
-from nippo.review import config, planning_view, review_view, rules
+from nippo.review import chat_signal_view, config, planning_view, review_view, rules
 from nippo.review.cards import delta, flags, impact, key_link, remind_row
 from nippo.review.cards import sends as _sends
 from nippo.review.diagram import diagram
@@ -246,12 +246,14 @@ def _nudge(r: dict, remind: Callable[[dict], str] | None) -> str:
 
 
 def _work_row(row: dict, m: rules.Masker, base: str | None, remind: Callable[[dict], str] | None,
-              slipped: bool = False) -> str:
+              slipped: bool = False, signal: bool = False) -> str:
     ticket, finding = row["ticket"], row["finding"]
     key = ticket["key"]
     status = ticket.get("status", "")
     style = "prog" if status == "In Progress" else ""
     badge = f'<span class="status {style}">{esc(status)}</span>' if status else ""
+    if signal:
+        badge += f'<a class="slip-badge" href="#chat-signal-{esc(key)}" title="Tín hiệu bàn giao từ Chat">💬</a>'
     if slipped:
         badge += f'<a class="slip-badge" href="#ev-slip-{esc(key)}">Dời hạn</a>'
     title = _ticket_title(ticket) if "estimate" in ticket else esc(ticket["title"])
@@ -316,7 +318,7 @@ def _quick_filters(rows: list[dict]) -> str:
 
 def _actions(v: dict, m: rules.Masker, base: str | None, snap: dict | None = None,
              remind: Callable[[dict], str] | None = None, scope: str = "", quota: str = "",
-             slipped: frozenset[str] = frozenset()) -> str:
+             slipped: frozenset[str] = frozenset(), signals: frozenset[str] = frozenset()) -> str:
     rows = _work_rows(v, snap or {})
     if not rows and "actions" not in v and not v.get("stats"):
         return ""
@@ -344,7 +346,8 @@ def _actions(v: dict, m: rules.Masker, base: str | None, snap: dict | None = Non
             who = esc(m.label(owner)) if owner is not None else "Chưa giao"
             label = (f'<tr class="grp"><th colspan="4" scope="rowgroup">{who}'
                      f'<span class="group-count"> · <b>{len(items)}</b> ticket</span></th></tr>')
-        content = "".join(_work_row(row, m, base, remind, row["ticket"]["key"] in slipped) for row in items)
+        content = "".join(_work_row(row, m, base, remind, row["ticket"]["key"] in slipped,
+                                    row["ticket"]["key"] in signals) for row in items)
         body.append(f'<tbody>{label}{content}</tbody>')
     return (head + '<div class="action-list"><table class="tasks"><thead><tr><th class="subject">Ticket</th>'
             '<th class="who">Phụ trách</th><th class="reason">Lý do</th><th class="next">Hành động</th></tr></thead>'
@@ -546,8 +549,10 @@ def page(rs: Any, token: str, run: str, flash: str) -> str:
         return cell
 
     slip_panel, slipped = planning_view.slip_panel(snap, base)
+    scan_form = _hidden(token=token, run=run, interrupt_id=pid, action="scan_chat") if live_review else ""
+    chat_panel, signals = chat_signal_view.panel(rs.root, live, snap, base, scan_form)
     table = _actions(v, m, base, snap, remind if one else None, _filters(v, m, cfg),
-                     _quota(v, live) if live_review else "", slipped) + "".join(dialogs)
+                     _quota(v, live) if live_review else "", slipped, signals) + "".join(dialogs)
     if stage == "drafts":  # a run paused at the old drafts step: that step no longer exists
         table = ('<p class="warn">Lượt này dừng ở bước bản nháp của giao diện cũ (đã bỏ). Bấm ＋ Lượt mới: mỗi ticket có sẵn '
                  'ô comment và nút 📤.</p>' + table)
@@ -577,7 +582,7 @@ def page(rs: Any, token: str, run: str, flash: str) -> str:
     ctx = _stats(v, snap.get("issues", []))
     if ctx and table:
         ctx += '<nav class="shortcuts"><a href="#col-work">Việc cần làm ↓</a><a href="#col-chat">Hỏi agent ↓</a></nav>'
-    ctx += _daily(snap, base, v, form, cached) + slip_panel
+    ctx += _daily(snap, base, v, form, cached) + chat_panel + slip_panel
     # no send / reconcile forms while a job runs; while the run waits at `review` sent comments show in their ticket's
     # row, so only a send whose outcome is unknown gets a card here (it needs your check before anything else)
     sends = _sends(rs, v, live, token, run, base, only_unsure=live_review) if not busy else ""

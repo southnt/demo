@@ -156,17 +156,18 @@ class ChatSource:
     fresh: float = FRESH
     per_min: int = PER_MIN
     _read: ChatReader | None = None
-    _cache: dict[str, tuple[float, float, Any]] = field(default_factory=dict)  # key → (fetched at, ttl, projected)
+    _cache: dict[tuple[Callable, str, str], tuple[float, float, Any]] = field(default_factory=dict)  # key → (fetched at, ttl, projected)
     _calls: deque[float] = field(default_factory=deque)
     _lock: threading.Lock = field(default_factory=threading.Lock)
 
     async def _call(self, name: str, args: dict, spend: Spend, shape: Callable[[Any], Any], ttl: float | None = None) -> Any:
         if name not in CHAT_TOOLS:
             raise PermissionError(name)
-        key, now, ttl = name + json.dumps(args, sort_keys=True, ensure_ascii=False), self.now(), ttl or self.fresh
+        key = (shape, name, json.dumps(args, sort_keys=True, ensure_ascii=False))
+        now = self.now()
         data = name != "search_conversations"
         with self._lock:
-            hit = self._cache.get(key)
+            hit = self._cache.get(key) if ttl != 0 else None
             if hit and now - hit[0] < hit[1]:
                 spend.reused += 1
                 if data:
@@ -184,18 +185,31 @@ class ChatSource:
             if self._read is None:
                 self._read = await asyncio.wait_for(self.open_reader(), TIMEOUT)
             out = shape(await asyncio.wait_for(self._read(name, args), TIMEOUT))
-        except ChatLimit:
+        except TimeoutError:
+            raise ChatLimit("timeout" if ttl == 0 else "down") from None
+        except ChatLimit as exc:
+            if ttl == 0 and exc.why == "down" and self._read is None:
+                raise ChatLimit("disconnected") from None
             raise
         except Exception as exc:  # noqa: BLE001 - M-HUB down, tool error, bad answer: only the type is kept (no payload)
             raise ChatLimit("down", type(exc).__name__) from None
+        if ttl == 0:  # manual scans never read or populate the investigation cache
+            return out
         with self._lock:
             self._cache = {k: v for k, v in self._cache.items() if now - v[0] < v[1]}  # expired results are let go
             while len(self._cache) >= MAX_CACHE:
                 self._cache.pop(min(self._cache, key=lambda k: self._cache[k][0]))
-            self._cache[key] = (now, ttl, out)
+            self._cache[key] = (now, ttl or self.fresh, out)
         if data:
             spend.oldest = min(spend.oldest or now, now)
         return out
+
+    @property
+    def user_id(self) -> str | None:
+        return getattr(self._read, "user_id", None)
+
+    async def uncached(self, name: str, args: dict, spend: Spend, shape: Callable[[Any], Any]) -> Any:
+        return await self._call(name, args, spend, shape, ttl=0)
 
     def cutoff(self) -> datetime:
         return datetime.fromtimestamp(self.now(), ICT) - timedelta(days=LOOKBACK_DAYS)

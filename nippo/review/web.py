@@ -71,7 +71,7 @@ class ReviewSite:
         run = q.get("run", "")
         try:
             return 200, page(self, token, run, self.flash.pop(run or "_", "")), "text/html; charset=utf-8"
-        except Exception as exc:  # noqa: BLE001 - e.g. SQLite busy while a run writes: say so, keep serving
+        except Exception as exc:  # e.g. SQLite busy while a run writes: say so, keep serving
             logger.exception("review page failed")
             return 500, f"Không dựng được trang ({type(exc).__name__}: {exc}). Tải lại trang sau.", "text/plain; charset=utf-8"
 
@@ -80,7 +80,7 @@ class ReviewSite:
         run = _one(form, "run")
         try:
             msg, run = act(self, form, run)
-        except Exception as exc:  # noqa: BLE001 - keep the server up; the page shows the error
+        except Exception as exc:  # keep the server up; the page shows the error
             logger.exception("review action failed")
             msg = Err(f"Lỗi không lường trước ({type(exc).__name__}: {exc}). Xem terminal.")
         if msg:
@@ -150,7 +150,7 @@ def _spawn(rs: ReviewSite, run: str, kind: str, step: str, work: Callable[[Say],
             msg = Err(str(exc)) if getattr(exc, "failed", False) else Warn(str(exc))
         except Unknown as exc:
             msg = Err(str(exc))
-        except Exception as exc:  # noqa: BLE001 - M-HUB / model / disk: shown on the page, details in the terminal
+        except Exception as exc:  # M-HUB / model / disk: shown on the page, details in the terminal
             logger.exception("review job failed")
             msg = Err(f"Không chạy được ({type(exc).__name__}: {str(exc)[:300]}). Sửa lỗi rồi bấm lại; chi tiết ở terminal.")
         finally:
@@ -209,6 +209,10 @@ def act(rs: ReviewSite, form: dict[str, list[str]], run: str) -> tuple[str, str]
     pending = next((p for p in st.interrupts if p.id == _one(form, "interrupt_id")), None)
     if pending is None:
         return Warn("Bước này không còn chờ bạn (đã xử lý ở tab khác hoặc đã sang bước mới). Không làm gì; xem lại trang."), run
+    if action == "scan_chat" and pending.value.get("stage") == "review":
+        if not config.project(rs.root, st.values["project"]).chat_signals.enabled:
+            return Warn("Dự án chưa bật quét Chat."), run
+        return _spawn(rs, run, action, "Đang quét Chat…", lambda say: _scan_chat(rs, st.values, say)), run
     decision, kind = _decision(form, pending.value.get("stage", ""))
     if decision is None:
         return Warn("Thao tác không hợp lệ ở bước này (hoặc tin nhắn trống)."), run
@@ -221,6 +225,27 @@ def act(rs: ReviewSite, form: dict[str, list[str]], run: str) -> tuple[str, str]
         step = "Model đang hiểu lời bạn…" if kind == "say" else "Áp dụng thay đổi và quét lại…"
         return _spawn(rs, run, kind, step, lambda say: _stream(rs, cmd, run, say)), run
     return _stream(rs, cmd, run, lambda *_, **__: None), run
+
+
+def _scan_chat(rs: ReviewSite, state: dict, say: Say) -> str:
+    import asyncio
+
+    from nippo.review import chat_signal_store, chat_signals
+    from nippo.review.source import load_snapshot
+
+    cfg = config.project(rs.root, state["project"])
+    if not cfg.chat_signals.enabled:
+        return Warn("Dự án chưa bật quét Chat.")
+    snap = load_snapshot(state["snapshot"], state["snapshot_hash"])
+    if snap["project"] != cfg.key:
+        return Warn("Snapshot không thuộc dự án này.")
+    chat = rs.make_deps(say).chat
+    source = chat(cfg.key) if chat else None
+    result = asyncio.run(chat_signals.scan(source, cfg, snap, config.backlog_url(rs.root)))
+    chat_signal_store.save(rs.root, cfg, result)
+    if result.coverage == "partial":
+        return Warn("Chưa quét đủ. Xem Tín hiệu bàn giao từ Chat.")
+    return f"Đã quét Chat · {len(result.signals)} tín hiệu cần xác minh."
 
 
 def _remind(rs: ReviewSite, cmd: Command, run: str, v: dict, key: str) -> str:

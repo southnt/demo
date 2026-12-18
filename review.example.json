@@ -4,6 +4,11 @@
   "limits": {"ticket_days": 7, "person_per_day": 2, "project_per_day": 5},
   "projects": {
     "DEMO": {
+      "chat_signals": {
+        "enabled": false,
+        "spaces": ["spaces/EXAMPLE"],
+        "lookback_hours": 72
+      },
       "handoff_statuses": {
         "Dev Done": "Xác nhận bàn giao QA",
         "Resolved": "Xác nhận nghiệm thu / đóng"
