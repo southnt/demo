@@ -429,3 +429,63 @@
   .rv .runbar{padding:9px 12px;margin-bottom:10px}
   .rv .actions{padding:10px 12px}
 }
+
+/* Read-only planning sections. Native disclosures keep every ticket reachable offline. */
+.rv .col .planning{padding:14px 16px;overflow-wrap:anywhere;container:planning / inline-size}
+.rv .planning summary{cursor:pointer;font-weight:600}
+.rv .planning summary::marker,.rv .pressure b{color:var(--accent,var(--green-ink))}
+.rv .planning h3,.rv .planning p,.rv .planning ul{margin:8px 0 0}
+.rv .planning h3{font-size:14px}
+.rv .planning ul{padding:0;list-style:none}
+.rv .planning li,.rv .slips details{padding:6px 0;border-top:1px solid var(--line)}
+.rv .planning .sub,.rv .slips details{font-size:12.5px}
+.rv .slips p{margin:0 0 8px}
+.rv .slips li{border:0;padding:1px 0;font-variant-numeric:tabular-nums}
+.rv .slips ul:target{scroll-margin-top:90px;padding:4px 6px;border-radius:4px;background:var(--accent-soft,var(--mint))}
+.rv .tasks .slip-badge{font-size:11px;font-weight:700;text-decoration:underline;color:var(--rose-ink,var(--accent))}
+.rv .pressure{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) 1.18fr 1.35fr;gap:4px;margin-top:4px}
+.rv .pressure>*{min-width:0;padding:6px 3px;background:var(--accent-soft,var(--mint));border-radius:6px;
+  text-align:center;font-size:12px}
+.rv .pressure summary{font-weight:inherit}
+.rv .pressure b{display:block;font-size:15px;font-variant-numeric:tabular-nums}
+.rv .pressure>div{background:transparent;color:var(--muted)}
+.rv .pressure>div b{color:inherit;font-weight:400}
+.rv .pressure .tk{display:block;white-space:normal}
+@container planning (max-width:580px){
+  .rv .pressure{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+
+/* With scripting off a fragment cannot switch the journal radio. Reveal just the cited evidence. */
+@media (scripting:none){
+  .rv .daily-views>input:not(:checked)+label+div:has(:target){display:block}
+  .rv .daily-views>input:not(:checked)+label+div:has(:target)>:not(.daily-details),
+  .rv .daily-views>input:not(:checked)+label+div .daily-details>details:not(:has(:target)){display:none}
+}
+@container planning (max-width:380px){
+  .rv .pressure span{display:inline-block;vertical-align:top;min-height:2.6em;line-height:1.3;max-width:85%}
+}
+
+.rv .insights small{font-size:12px;font-weight:400;color:var(--muted)}
+.rv .insights>summary small{display:inline-block;margin-left:6px}
+.rv .insights>details,.rv .insights h3{margin-top:12px}
+.rv .insights li{font-size:14px;line-height:1.5}
+.rv .insights li .sub a{text-decoration:underline}
+.rv .insights .health{grid-template-columns:repeat(7,minmax(0,1fr))}
+.rv .insights .health span{display:inline-block;min-height:2.7em;max-width:84%;vertical-align:top;line-height:1.3}
+.rv .copy pre{white-space:pre-wrap;overflow-wrap:anywhere;user-select:all;font:inherit;font-size:13px}
+@container planning (max-width:620px){
+  .rv .insights .health{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media print{
+  @page{size:A4;margin:14mm}
+  body.rv:has(#agenda[open])>:not(#cols),
+  body.rv:has(#agenda[open]) #cols>:not(#col-work),
+  body.rv:has(#agenda[open]) #col-work>:not(#agenda),
+  #agenda .copy,#agenda .ext,#agenda .sub a{display:none!important}
+  body.rv:has(#agenda[open]),body.rv #cols:has(#agenda[open]),body.rv #col-work:has(#agenda[open]),body.rv #agenda[open]{
+    display:block!important;position:static!important;width:auto!important;max-width:none!important;
+    height:auto!important;max-height:none!important;overflow:visible!important;margin:0;padding:0;border:0;box-shadow:none}
+  #agenda,#agenda *{color:black!important;background:white!important}
+  #agenda li{break-inside:avoid;font:10pt/1.3 sans-serif;padding:4pt 0}
+  #agenda h3{break-after:avoid}
+}

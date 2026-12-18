@@ -20,7 +20,7 @@ from typing import Any
 
 from langgraph.types import Command
 
-from nippo.review import config, daily
+from nippo.review import config, daily, delta
 from nippo.review.graph import RDeps, thread
 from nippo.review.ledger import Ledger, LimitHit
 from nippo.review.send import NotSent, OpenTools, Unknown, send
@@ -49,10 +49,7 @@ class ReviewSite:
         return bool(self.job.get("running")) and (run is None or self.job.get("run") == run)
 
     def runs(self) -> list[str]:
-        with self.app.checkpointer.lock:
-            rows = self.app.checkpointer.conn.execute(
-                "SELECT DISTINCT thread_id FROM checkpoints WHERE thread_id LIKE 'project-review:%'").fetchall()
-        ids = [t.removeprefix("project-review:") for (t,) in rows]
+        ids = delta.run_ids(self.app.checkpointer)
         return sorted(ids, key=lambda r: r.rsplit("-", 3)[-3:], reverse=True)
 
     # ---------- HTTP glue (called by nippo/web.py) ----------
@@ -115,7 +112,8 @@ def _stream(rs: ReviewSite, inp: Any, run: str, say: Say, at: dict | None = None
     return "" if not st.next else Warn(f"Dừng ở {', '.join(st.next)}: bấm Chạy tiếp từ checkpoint.")
 
 
-STEP = {"scope": "Đọc cấu hình dự án…", "fetch": "Đang đọc ticket qua M-HUB (chỉ tool đọc)…", "scan": "Code đang tìm vấn đề…",
+STEP = {"scope": "Đọc cấu hình dự án…", "fetch": "Đang đọc ticket qua M-HUB (chỉ tool đọc)…",
+        "compare": "Đang so với lượt trước…", "scan": "Code đang tìm vấn đề…",
         "brief": "Model đang viết tóm tắt…", "understand": "Model đang hiểu lời bạn…", "answer": "Code đang trả lời…",
         "apply_change": "Áp dụng thay đổi…", "validate": "Code đang kiểm ticket vừa bấm 📤…", "record": "Ghi bản duyệt…"}
 

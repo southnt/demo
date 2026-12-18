@@ -104,7 +104,12 @@ Tùy chọn `review.json` (copy từ `review.example.json`), chỉ khi muốn đ
 
 - `lang`: `ja` hoặc `vi`; `customer_visible`: `false` nếu khách không đọc bình luận;
 - `send_only`: danh sách mã ticket được phép gửi (ví dụ ticket thử), để giới hạn phạm vi;
-- `limits`: đổi số lượt nhắc.
+- `limits` đổi số lượt nhắc.
+- `active_statuses` chọn trạng thái cần xét, mặc định là `Open` và `In Progress`.
+- `handoff_statuses` trong từng mục của `projects` chọn trạng thái và ghi chú cho **Chờ bàn giao / nghiệm thu**.
+  Thay `DEMO` trong mẫu bằng mã dự án và dùng đúng tên trạng thái trên Backlog. Bỏ trường này để xem mọi
+  trạng thái chưa đóng ngoài phạm vi trạng thái đang xét. Đặt `{}` để không liệt kê ticket nào.
+  Cấu hình này chỉ dùng để xem, không đổi phạm vi nhắc. Bắt đầu lượt mới để áp dụng thay đổi.
 
 Lưu ý:
 

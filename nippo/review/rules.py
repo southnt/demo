@@ -51,6 +51,7 @@ def _issue_date(issue: dict, field: str) -> str:
 def norm_issue(it: dict) -> dict:
     """One Backlog issue as the review keeps it. The description and comments are never stored."""
     ms = it.get("milestone") or []
+    first = ms[0] if ms and isinstance(ms[0], dict) else {}
     est = it.get("estimatedHours")
     a = it.get("assignee") or {}
     st = it.get("status") or {}
@@ -61,7 +62,8 @@ def norm_issue(it: dict) -> dict:
         "assignee_id": a.get("id") if isinstance(a.get("id"), int) else None, "assignee": str(a.get("name", "")),
         "start": _issue_date(it, "startDate"), "due": _issue_date(it, "dueDate"),
         "estimate": float(est) if isinstance(est, (int, float)) and not isinstance(est, bool) else None,
-        "milestone": redact(str(ms[0].get("name", "")), limit=None) if ms and isinstance(ms[0], dict) else "",
+        "milestone": redact(str(first.get("name", "")), limit=None),
+        "milestone_due": _issue_date({**first, "issueKey": it["issueKey"]}, "releaseDueDate"),
         "updated": str(it.get("updated") or "")[:10],
     }
 

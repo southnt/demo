@@ -21,14 +21,15 @@ def role(name: str, event: dict) -> str:
 
 # Fixed routing keeps the nodes in place between HTTP requests, including after a fork.
 POSITIONS = {
-    "scope": (94, 58), "fetch": (255, 58), "scan": (428, 58), "brief": (590, 58),
+    "scope": (76, 58), "fetch": (193, 58), "compare": (310, 58), "scan": (428, 58), "brief": (590, 58),
     "review": (428, 174), "understand": (255, 174), "answer": (94, 174),
     "confirm": (255, 280), "apply_change": (255, 358), "validate": (590, 174), "record": (590, 280),
 }
 # SVG route and optional edge label position.
 LINKS = {
-    ("scope", "fetch"): ("M151 58H194", None),
-    ("fetch", "scan"): ("M312 58H367", None),
+    ("scope", "fetch"): ("M123 58H142", None),
+    ("fetch", "compare"): ("M240 58H259", None),
+    ("compare", "scan"): ("M357 58H367", None),
     ("scan", "brief"): ("M485 58H529", (509, 28)),
     ("scan", "review"): ("M428 78V150", (478, 94)),
     ("brief", "review"): ("M590 78V103Q590 112 581 112H474Q465 112 465 121V150", None),
@@ -69,7 +70,7 @@ def diagram(app: Any, ran: Counter, nxt: tuple, path: list[tuple[str, str]], lat
         cls = "here" if name in nxt else "path" if name in names else "ran" if ran[name] else ""
         event = (latest or {}).get(name, {})
         actor = role(name, event)
-        width = 128 if name == "apply_change" else 114
+        width = 94 if name in {"scope", "fetch", "compare"} else 128 if name == "apply_change" else 114
         parts.append(f'<g class="node {cls}" data-actor="{actor}" id="flowchart-{name}-0" transform="translate({x} {y})">'
                      f'<rect x="{-width // 2}" y="-20" width="{width}" height="40" rx="9"/>'
                      f'<text y="5">{name}</text>')

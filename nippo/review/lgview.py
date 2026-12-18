@@ -319,7 +319,7 @@ def graph_card(graph: str, ran: Counter, nxt: tuple[str, ...], cps: str, keep: b
               if compact else '<p class="legend"><span class="k path"></span> lần bấm vừa rồi '
               '<span class="k here"></span> đang dừng ở đây <span class="k ran"></span> đã chạy trước đó '
               '<span class="k todo"></span> chưa chạy · ×N: số lần chạy</p>')
-    return f"""<section class="graph" id="graph"><details open id="graph-box"{' data-keep="1"' if keep else ""}><summary><h2>Đồ thị LangGraph</h2><span class="sub">11 node · 2 điểm dừng interrupt() ·
+    return f"""<section class="graph" id="graph"><details open id="graph-box"{' data-keep="1"' if keep else ""}><summary><h2>Đồ thị LangGraph</h2><span class="sub">12 node · 2 điểm dừng interrupt() ·
 cạnh nét đứt = conditional edge</span></summary>{panels}{drawing}
 <div class="meta">{legend}
 <button type="button" id="graph-fit" hidden>Thu vừa khung</button>

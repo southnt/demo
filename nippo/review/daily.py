@@ -70,9 +70,12 @@ def project_event(row: dict, project_key: str | None = None) -> dict:
     prefix = project_key or row["project"].get("projectKey")
     key = f"{prefix}-{int(number)}" if prefix and str(number).isdecimal() else ""
     changes = []
+    comment = content.get("comment")
+    cid = comment.get("id") if isinstance(comment, dict) else None
     if typ == 2:
         changes = [item for edit in content.get("changes") or [] if (item := classify_change(edit))]
     return {
+        **({"comment_id": cid} if isinstance(cid, int) else {}),
         "id": int(row["id"]), "type": typ, "kind": EVENTS.get(typ, "other"),
         "created": to_ict(row["created"]).isoformat(),
         "actor_id": actor.get("id") if isinstance(actor.get("id"), int) else None,

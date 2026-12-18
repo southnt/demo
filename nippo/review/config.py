@@ -43,6 +43,7 @@ class ProjectCfg:
     note: str = ""
     active_statuses: tuple[str, ...] = DEFAULT_ACTIVE
     limits: Limits = field(default_factory=Limits)
+    handoff_statuses: dict[str, str] | None = None
 
     def send_lock(self, key: str = "") -> str:
         """Why a real send is refused for this project / issue ("" = allowed by config)."""
@@ -87,9 +88,13 @@ def project(root: Path, key: str) -> ProjectCfg:
     lang = raw.get("lang") if raw.get("lang") in LANGS else "ja"
     only = tuple(k for k in (raw.get("send_only") or []) if isinstance(k, str))
     own = tuple(s for s in (raw.get("active_statuses") or []) if isinstance(s, str))
+    labels = raw.get("handoff_statuses")
+    handoffs = None
+    if isinstance(labels, dict):
+        handoffs = {k: v.strip() for k, v in labels.items() if k.strip() and isinstance(v, str) and v.strip()}
     return ProjectCfg(key, declared=True, customer_visible=raw.get("customer_visible", True) is not False, lang=lang,
                       send_only=only, note=str(raw.get("note", ""))[:200],
-                      active_statuses=own or active,
+                      active_statuses=own or active, handoff_statuses=handoffs,
                       limits=_limits(raw.get("limits"), limits))
 
 
@@ -113,4 +118,4 @@ def from_dict(d: dict[str, Any]) -> ProjectCfg:
     """Back from the checkpoint (State.scope)."""
     return ProjectCfg(d["key"], d.get("declared", False), d.get("customer_visible", True), d.get("lang", "ja"),
                       tuple(d.get("send_only", ())), d.get("note", ""), tuple(d.get("active_statuses", DEFAULT_ACTIVE)),
-                      Limits(**d.get("limits", {})))
+                      Limits(**d.get("limits", {})), d.get("handoff_statuses"))

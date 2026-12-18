@@ -56,6 +56,15 @@ class Ledger:
             row = self.conn.execute("SELECT result FROM daily_summaries WHERE run_id=?", (run,)).fetchone()
         return json.loads(row[0] or "{}") if row else None
 
+    def confirmed(self, project: str, start: float, end: float) -> list[dict]:
+        with self.lock:
+            rows = self.conn.execute(
+                "SELECT approval_id,run_id,issue_key,at,body_sha,receipt FROM sends "
+                "WHERE project=? AND state='sent' AND at BETWEEN ? AND ? ORDER BY at DESC, approval_id",
+                (project, start, end)).fetchall()
+        fields = ("approval_id", "run_id", "key", "at", "sha", "receipt")
+        return [dict(zip(fields, row, strict=True)) for row in rows]
+
     def history(self, project: str, since: float) -> list[dict]:
         with self.lock:
             rows = self.conn.execute(

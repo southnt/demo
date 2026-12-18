@@ -59,7 +59,7 @@ Một lượt review dự án lớn có thể cần nhiều lượt model.
 | **LangGraph** | Giữ state, rẽ nhánh, dừng chờ người (`interrupt`), lưu checkpoint SQLite, chạy tiếp (`Command(resume)`), quay lại điểm cũ. |
 | **Người dùng** | Xác nhận đổi phạm vi; duyệt và bấm gửi từng lời nhắc. |
 
-Đồ thị: `scope → fetch → scan → brief → review ⏸ → understand → answer | confirm ⏸ → apply_change → scan`; nhánh gửi `review → validate → record`. Xem trực tiếp trong app ở mục **Toàn đồ thị**.
+Đồ thị: `scope → fetch → compare → scan → brief → review ⏸ → understand → answer | confirm ⏸ → apply_change → scan`; nhánh gửi `review → validate → record`. Xem trực tiếp trong app ở mục **Toàn đồ thị**.
 
 ## Tùy chọn: dùng M-HUB trực tiếp trong Claude Code
 
@@ -101,4 +101,4 @@ Cách này khác Project Review: trong Project Review, Python gọi M-HUB bằng
 - Tìm Chat có thể lấy cả những phòng có tên mà bạn tham gia, kể cả ngoài dự án Backlog. Luôn đối chiếu nguồn trước khi hành động.
 - Không đưa khóa M-HUB cho AI. Không chụp màn hình có khóa, không dán khóa vào issue. Nếu lộ khóa, thu hồi trên M-HUB rồi tạo khóa mới.
 - Máy bạn lưu bản dữ liệu đã tải, checkpoint và sổ gửi. Không chia sẻ lại thư mục đã dùng: `.env`, `data/`, `.checkpoints/`, `review.json`.
-- Gửi thật mặc định bật (`NIPPO_SEND=1`), nhưng app chỉ gửi khi bạn bấm 📤 trên bản nháp đã duyệt. Mọi dự án gửi được, không cần khai báo; `review.json` chỉ để đổi ngôn ngữ hoặc giới hạn (SETUP.md mục 7). Muốn chỉ đọc: đặt `NIPPO_SEND=0`. Quay lại checkpoint không thu hồi được bình luận đã gửi.
+- Gửi thật mặc định bật (`NIPPO_SEND=1`), nhưng app chỉ gửi khi bạn bấm 📤 trên bản nháp đã duyệt. Mọi dự án gửi được, không cần khai báo; `review.json` cho phép đổi ngôn ngữ, giới hạn và danh sách chờ bàn giao (`handoff_statuses`) (SETUP.md mục 7). Muốn chỉ đọc: đặt `NIPPO_SEND=0`. Quay lại checkpoint không thu hồi được bình luận đã gửi.

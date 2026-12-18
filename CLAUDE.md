@@ -109,7 +109,7 @@ Báo bước nào lỗi và dòng lỗi chính (bỏ mọi chuỗi giống khóa
 
 ## Bản đồ code (khi người dùng hỏi)
 
-- `nippo/review/graph.py`: đồ thị LangGraph `scope → fetch → scan → brief → review ⏸ → understand → answer | confirm ⏸ → apply_change → scan`; nhánh gửi `review → validate → record`.
+- `nippo/review/graph.py`: đồ thị LangGraph `scope → fetch → compare → scan → brief → review ⏸ → understand → answer | confirm ⏸ → apply_change → scan`; nhánh gửi `review → validate → record`.
 - `nippo/review/brain.py`: LangChain `create_agent` + structured output (`Brief`, `Intent`, `Digest`).
 - `nippo/review/rules.py`: Python tính trễ hạn, thiếu ngày bắt đầu / hạn / ước lượng, phạm vi.
 - `nippo/review/source.py`: cửa đọc Backlog duy nhất (5 tool đọc).

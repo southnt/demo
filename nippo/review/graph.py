@@ -1,9 +1,9 @@
-"""Project review as one LangGraph graph. 11 nodes, 2 pauses for the human.
+"""Project review as one LangGraph graph. 12 nodes, 2 pauses for the human.
 
-    scope → fetch → scan ─(facts changed)→ brief → review ⏸ ─(💬)→ understand ─┬ query/clarify/unsupported → answer → review
-                     ▲    └(only regrouped)──────────▲  │ ▲                   └ change → confirm ⏸ ─ yes → apply_change → scan
-                     └──────────────── apply_change      │ └──── record ←(ok)─ validate
-                                                         └(📤 one ticket + its comment text)──┘
+    scope → fetch → compare → scan → brief (only if facts changed) → review ⏸
+    review → understand → answer → review
+                        → confirm ⏸ → apply_change → scan
+    review → validate → record → review
 The work column shows, per ticket that may be reminded, a comment pre-filled from a reviewed template (compose.py); the
 human edits it in place and presses 📤. That press is the human decision: `review` resumes with {key, body}, `validate`
 re-checks the ticket and the limits, `record` writes an immutable approval of exactly that text, and the run goes back
@@ -35,7 +35,7 @@ from langgraph.runtime import Runtime
 from langgraph.types import interrupt
 
 from nippo.graph import clean_text
-from nippo.review import activity, config, daily, investigate, rules
+from nippo.review import activity, config, daily, delta, investigate, rules
 from nippo.review.answer_ja import (
     JA_FALLBACK,
     JA_NOOP,
@@ -62,6 +62,7 @@ class RState(TypedDict, total=False):
     scope: dict              # config.ProjectCfg as a dict, fixed for the run
     snapshot: str            # path of data/review/<run>/snapshot.json
     snapshot_hash: str
+    comparison: dict
     activity: list[dict]
     activity_coverage: dict
     coverage: dict           # got / want / total / complete
@@ -156,7 +157,7 @@ def scope(state: RState, runtime: Runtime[RDeps]) -> RState:
             "approvals": [], "selection": {}, "pending": None}
 
 
-def fetch(state: RState, runtime: Runtime[RDeps]) -> RState:
+def _read_project(state: RState, runtime: Runtime[RDeps]) -> RState:
     d = runtime.context
 
     async def go() -> dict:
@@ -622,6 +623,7 @@ NODE_HELP = {
     "__start__": "Một lượt review: thread riêng project-review:<run> trong .checkpoints/review.sqlite.",
     "scope": "Code đọc review.json (tùy chọn): ngôn ngữ comment, ticket được gửi, giới hạn gửi; không khai báo → mặc định.",
     "fetch": "Code đọc mọi ticket chưa đóng qua M-HUB (chỉ tool đọc), lưu snapshot + hash, tính độ phủ. Không lưu mô tả, comment.",
+    "compare": "Code so với lượt trước cùng dự án đã đọc đủ ticket, cố định mốc cho các nhánh.",
     "scan": "Code tìm vấn đề: trễ hạn, thiếu ngày bắt đầu / hạn / estimate (0 giờ vẫn là có); ai nhắc được (cooldown, giới hạn).",
     "brief": "Model viết tóm tắt (structured output Brief) từ dữ kiện đã che tên. Code bỏ ý có chữ số hoặc key lạ; model lỗi → tóm tắt bằng code.",
     "review": "⏸ Dừng chờ người: bảng vấn đề, mỗi ticket nhắc được có ô comment soạn sẵn + nút 📤, và khung chat. Tóm tắt ngày → answer. Nói → understand; 📤 → validate.",
@@ -637,14 +639,30 @@ NODE_HELP = {
 
 
 def build_graph(checkpointer: Any = None) -> Any:
+    def fetch(state: RState, runtime: Runtime[RDeps]) -> RState:
+        # Replaying before fetch must not overwrite this thread's immutable snapshot.
+        if checkpointer is not None:
+            for cp in checkpointer.list(thread(state["run_id"])):
+                v = cp.checkpoint["channel_values"]
+                if v.get("snapshot") and v.get("project") == state["project"]:
+                    _snap(v)
+                    fields = ("today", "snapshot", "snapshot_hash", "coverage", "activity", "activity_coverage")
+                    return {**{k: v[k] for k in fields if k in v},
+                            "audit": _add(state, "code", node="fetch", text="Dùng lại snapshot của lượt này.")}
+        return _read_project(state, runtime)
+
+    def compare(state: RState) -> RState:
+        return {"comparison": delta.compare(checkpointer, state, _snap(state))}
+
     g = StateGraph(RState, context_schema=RDeps)
-    for name, fn in [("scope", scope), ("fetch", fetch), ("scan", scan), ("brief", brief), ("review", review),
+    for name, fn in [("scope", scope), ("fetch", fetch), ("compare", compare), ("scan", scan), ("brief", brief), ("review", review),
                      ("understand", understand), ("answer", answer), ("confirm", confirm), ("apply_change", apply_change),
                      ("validate", validate), ("record", record)]:
         g.add_node(name, activity.measured(fn))
     g.add_edge(START, "scope")
     g.add_edge("scope", "fetch")
-    g.add_edge("fetch", "scan")
+    g.add_edge("fetch", "compare")
+    g.add_edge("compare", "scan")
     g.add_edge("brief", "review")
     g.add_edge("apply_change", "scan")
     g.add_edge("record", "review")

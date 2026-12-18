@@ -5,11 +5,13 @@ import json
 from html import escape
 from typing import Any
 
+from nippo.review.delta import stamp
 from nippo.review.lgview import last_path, restored, short_id
 
 LABELS = {
     "scope": "Đọc cấu hình và giới hạn",
     "fetch": "Đọc Backlog, lưu snapshot",
+    "compare": "So sánh hai lần đọc cùng dự án",
     "scan": "Kiểm tra hạn và các trường trống",
     "brief": "Tóm tắt các ticket cần chú ý",
     "understand": "Phân tích yêu cầu",
@@ -155,6 +157,9 @@ def node_details(chain: list[Any]) -> tuple[dict, str]:
             rejected = (values.get("selection") or {}).get("rejected") or []
             if rejected:
                 rows.append(("Hệ thống chặn", "; ".join(r["reason"] for r in rejected)))
+        elif name == "compare":
+            comp = values.get("comparison")
+            rows.append(("Mốc so sánh", stamp(comp) if comp else "Chưa có lượt trước để so sánh"))
         elif name == "scan":
             stats = values.get("stats") or {}
             rows.append(("Có vấn đề / phạm vi", f'{stats.get("tickets", "–")} / {stats.get("in_scope", "–")}'))
