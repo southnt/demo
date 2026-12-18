@@ -8,12 +8,14 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import math
 import re
 import unicodedata
 from collections import Counter
-from datetime import date
+from datetime import date, datetime
 
+from nippo.review import actions
 from nippo.review.config import ProjectCfg
 from nippo.sources import redact
 
@@ -35,6 +37,17 @@ NOT_STARTED = ("Open",)
 FIELD_RULES = ("no_start", "no_due", "no_estimate")
 
 
+def _issue_date(issue: dict, field: str) -> str:
+    value = issue.get(field)
+    if value is None or value == "":
+        return ""
+    try:
+        return datetime.fromisoformat(value).date().isoformat()
+    except (TypeError, ValueError):
+        logging.getLogger(__name__).warning("Invalid %s on %s", field, issue["issueKey"])
+        return ""
+
+
 def norm_issue(it: dict) -> dict:
     """One Backlog issue as the review keeps it. The description and comments are never stored."""
     ms = it.get("milestone") or []
@@ -42,12 +55,13 @@ def norm_issue(it: dict) -> dict:
     a = it.get("assignee") or {}
     st = it.get("status") or {}
     return {
-        "key": str(it["issueKey"]), "title": redact(it.get("summary")),
-        "type": str((it.get("issueType") or {}).get("name", "")), "status": BUILTIN_STATUS.get(st.get("id"), str(st.get("name", ""))),
+        "key": str(it["issueKey"]), "title": redact(it.get("summary"), limit=None),
+        "type": str((it.get("issueType") or {}).get("name", "")), "status_id": st.get("id"),
+        "status": BUILTIN_STATUS.get(st.get("id"), str(st.get("name", ""))),
         "assignee_id": a.get("id") if isinstance(a.get("id"), int) else None, "assignee": str(a.get("name", "")),
-        "start": str(it.get("startDate") or "")[:10], "due": str(it.get("dueDate") or "")[:10],
+        "start": _issue_date(it, "startDate"), "due": _issue_date(it, "dueDate"),
         "estimate": float(est) if isinstance(est, (int, float)) and not isinstance(est, bool) else None,
-        "milestone": redact(str(ms[0].get("name", ""))) if ms and isinstance(ms[0], dict) else "",
+        "milestone": redact(str(ms[0].get("name", "")), limit=None) if ms and isinstance(ms[0], dict) else "",
         "updated": str(it.get("updated") or "")[:10],
     }
 
@@ -89,11 +103,15 @@ def _part_ok(t: str) -> bool:
 class Masker:
     """name ↔ P-code for a run's people. Codes follow the sorted id list, so a run keeps them stable."""
 
-    def __init__(self, people: list[dict]) -> None:
+    def __init__(self, people: list[dict], *, aliases: list[dict] | None = None) -> None:
         self.people = sorted(({"id": p["id"], "name": str(p["name"])} for p in people), key=lambda p: p["id"])
-        self.code = {p["id"]: f"P{i + 1}" for i, p in enumerate(self.people)}
+        # Historical names share a member's code. New actors follow the member list.
+        self.code: dict[int, str] = {}
+        self.people.extend(aliases or [])
+        for person in self.people:
+            self.code.setdefault(person["id"], f"P{len(self.code) + 1}")
         self.by_code = {c: pid for pid, c in self.code.items()}
-        self.name = {p["id"]: p["name"] for p in self.people}
+        self.name = {p["id"]: p["name"] for p in reversed(self.people)}
         # Two maps, each judged for ambiguity on its own: "Thành" (with marks) stays one person even when someone
         # else is "Thanh"; only a word typed without marks ("thanh") can be both.
         self.exact: dict[str, set[int]] = {}   # lower case, marks kept
@@ -114,9 +132,10 @@ class Masker:
         codes = [self.code[i] for i in sorted(ids)]
         return codes[0] if len(codes) == 1 else "(" + "/".join(codes) + ")"  # ambiguous: the model has to ask
 
-    def mask(self, text: str) -> tuple[str, dict[str, str]]:
+    def mask(self, text: str, *, strict: bool = False) -> tuple[str, dict[str, str]]:
         """Replace known names with P-codes; return the text and what was replaced (typed → code, shown to the human).
 
+        Strict mode for titles masks even lower-case matches and common phrases.
         A word matches a name as written (marks kept, any case) or, typed without marks, its unmarked form: "Bình"
         and "Binh" find Bình, but "chỉ" never becomes the person "Chi". A name written with a capital in Backlog must
         be typed with one ("An", "Dung"; not "an toàn", "dung lượng"); lower-case account names (quangnt) match in any
@@ -126,13 +145,13 @@ class Masker:
         folded, out, hits, i = fold(text), [], {}, 0
 
         def letter(c: str) -> bool:  # Japanese next to a Latin name is an edge: "Bìnhさん" is Bình + さん
-            return c.isalnum() and ord(c) < 0x3000
+            return (c.isalpha() if strict else c.isalnum()) and ord(c) < 0x3000
 
         def edge(a: int, b: int, cjk: bool) -> bool:
             return cjk or (not (a and letter(folded[a - 1])) and not (b < len(text) and letter(folded[b])))
         while i < len(text):
             stop = next((w for w in STOP_PHRASES if folded.startswith(w, i) and edge(i, i + len(w), False)), "")
-            if stop:
+            if stop and not strict:
                 out.append(text[i:i + len(stop)])
                 i += len(stop)
                 continue
@@ -145,7 +164,7 @@ class Masker:
                 key = typed.lower()
                 ids = self.exact.get(key) or (self.loose.get(folded[i:j]) if typed.isascii() else None)
                 k = key if key in self.exact else folded[i:j]
-                if not ids or not edge(i, j, cjk) or (not cjk and self.caps.get(k) and not typed[0].isupper()):
+                if not ids or not edge(i, j, cjk) or (not strict and not cjk and self.caps.get(k) and not typed[0].isupper()):
                     continue
                 out.append(self._codes(ids))
                 hits[typed] = self._codes(ids)
@@ -184,6 +203,23 @@ def in_scope(it: dict, f: dict) -> bool:
     return (it["status"] in f["active_statuses"] and it["key"] not in f["exclude_keys"]
             and it["type"] not in f["exclude_types"]
             and (it["assignee_id"] is None or it["assignee_id"] not in f["exclude_people"]))
+
+
+def next_actions(issues: list[dict], cfg: ProjectCfg, filters: dict, today: date) -> list[dict]:
+    """Rank all active issues using the run's filters, which include the project defaults."""
+    return actions.rank([it for it in issues if in_scope(it, filters)], today)
+
+
+def due_windows(issues: list[dict], cfg: ProjectCfg, filters: dict, today: date) -> dict[str, list[str]]:
+    """Group scoped ticket keys by calendar days from the run's ICT date, including healthy tickets."""
+    groups: dict[str, list[str]] = {"overdue": [], "today": [], "tomorrow": [], "upcoming": []}
+    for it in issues:
+        if not in_scope(it, filters) or (days := actions.days_until(it["due"], today)) is None:
+            continue
+        if days <= 7:
+            window = "overdue" if days < 0 else "today" if days == 0 else "tomorrow" if days == 1 else "upcoming"
+            groups[window].append(it["key"])
+    return groups
 
 
 def flags(it: dict, today: date, rules: list[str]) -> tuple[list[str], dict]:

@@ -48,7 +48,7 @@ def flags(r: dict) -> str:
     out = []
     for c in r["flags"]:
         text = f'Trễ {r["detail"]["days_late"]} ngày' if c == "overdue" else rules.RULES[c][0]
-        out.append(f'<span class="flag{" overdue" if c == "overdue" else ""}">{esc(text)}</span>')
+        out.append(f'<span class="flag {esc(c)}">{esc(text)}</span>')
     return "".join(out)
 
 
@@ -61,7 +61,6 @@ def remind_row(rs: Any, v: dict, scope: config.ProjectCfg, live: config.ProjectC
     "✉ Nhắc" button; it opens one dialog with the comment pre-filled from the template in Vietnamese and in Japanese
     (one switch, each language keeps its own edits), and one 📤. A comment this run already sent shows as ✅ instead.
     The browser asks once before sending an irreversible comment."""
-    workshop = getattr(rs, "workshop", False)
     state: dict[str, dict] = {}
     for a in v.get("approvals") or []:
         led = rs.ledger.get(a["approval_id"])
@@ -74,8 +73,7 @@ def remind_row(rs: Any, v: dict, scope: config.ProjectCfg, live: config.ProjectC
         if led := state.get(key):
             if led["state"] == "sent":
                 url = sent_url(led, key, base)
-                sent = "Đã mô phỏng" if workshop else "Đã gửi"
-                return (f'<span class="nudge ok sent" data-key="{esc(run)}|{esc(key)}">✅ {sent}</span>'
+                return (f'<span class="nudge ok sent" data-key="{esc(run)}|{esc(key)}">✅ Đã gửi</span>'
                         + (f' {anchor("mở", url)}' if url else "")), ""
             return '<span class="nudge lock" title="Xem thẻ Cần đối soát phía trên">⚠ Cần đối soát</span>', ""
         if not r["nudge"]["ok"] or not isinstance(r.get("assignee_id"), int):
@@ -84,9 +82,6 @@ def remind_row(rs: Any, v: dict, scope: config.ProjectCfg, live: config.ProjectC
         name, dlg, sk = label(r["assignee_id"]), f"rm-{key}", f"{run}|{key}"
         btn = f"📤 Gửi vào {key}"
         ask = f' data-confirm="{esc(f"Gửi comment vào {key} và báo cho {name}? Comment đã gửi không thu hồi được.")}"'
-        if workshop:
-            btn = f"Mô phỏng gửi vào {key}"
-            ask = f' data-confirm="Mô phỏng gửi vào {key}? Chỉ ghi vào sổ workshop trên máy này."'
         first = "vi"  # the reminder opens in Vietnamese; 日本語 is one click away
         radios = "".join(f'<label><input type="radio" name="lang" value="{lg}"{" checked" if lg == first else ""}>'
                          f"{txt}</label>" for lg, txt in LANG_LABEL.items())
@@ -95,16 +90,15 @@ def remind_row(rs: Any, v: dict, scope: config.ProjectCfg, live: config.ProjectC
             f'aria-label="Comment vào {esc(key)} ({txt})">{esc(compose(r, "standard", lg))}</textarea>'
             for lg, txt in LANG_LABEL.items())
         title = "Chỉ soạn, chưa thể gửi cho" if why else "Soạn comment nhắc"
-        cell = (f'<button type="button" class="rm-open" data-dlg="{esc(dlg)}" aria-haspopup="dialog" '
+        cell = (f'<button type="button" class="rm-open {"draft-only" if why else "sendable"}" data-dlg="{esc(dlg)}" aria-haspopup="dialog" '
                 f'aria-label="{title} {esc(name)} · {esc(key)}" title="{title} {esc(name)}">{"Soạn thử" if why else "✉ Nhắc"}</button>')
-        recipient = "Người nhận mô phỏng" if workshop else "Backlog báo cho"
         form = (f'<form method="post" action="/review/act" class="rm">{_hidden(token=token, run=run, interrupt_id=pid)}'
                 f'{_hidden(action="remind", key=key)}'
                 f'<header><div><h3 id="{esc(dlg)}-h">Nhắc <b>{esc(name)}</b> · {key_link(key, base)}</h3>'
                 f'<p class="t">{esc(r.get("title") or "")}</p><p class="fl">{flags(r)}</p></div>'
                 '<button type="button" class="x" data-close aria-label="Đóng (Esc)">×</button></header>'
                 f'<div class="lang" role="radiogroup" aria-label="Ngôn ngữ comment">{radios}</div>{boxes}'
-                f'<footer><span class="sub"><output class="count"></output>{recipient} <b>{esc(name)}</b></span>'
+                f'<footer><span class="sub"><output class="count"></output>Backlog báo cho <b>{esc(name)}</b></span>'
                 + (f'<span class="warn-inline">{esc(why)}</span>' if why else "")
                 + f'<button class="send go"{ask}{f" disabled title={chr(34)}{esc(why)}{chr(34)}" if why else ""}>{esc(btn)}</button>'
                 '</footer></form>')

@@ -34,10 +34,10 @@ def has_secret(text: str | None) -> bool:
     return bool(_SECRET.search(text or ""))
 
 
-def redact(text: str | None) -> str:
+def redact(text: str | None, *, limit: int | None = MAX_TEXT) -> str:
     """Drop the whole field if it mentions credentials (values often sit on the next line); cap length."""
     text = (text or "").strip()
-    return "[đã che: nội dung có thông tin đăng nhập]" if _SECRET.search(text) else text[:MAX_TEXT]
+    return "[đã che: nội dung có thông tin đăng nhập]" if _SECRET.search(text) else text[:limit]
 
 
 def to_ict(ts: str) -> datetime:

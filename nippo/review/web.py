@@ -1,7 +1,7 @@
 """The /review pages inside `nippo web`: same server, same token cookie, CSP and Host checks (nippo/web.py).
 
 Buttons resume the run's pending interrupt with a decision, bound to the interrupt id the page showed (an old tab
-gets a warning, not a wrong decision). Steps that may call a model or M-HUB (start, say, yes, continue, send) run in
+gets a warning, not a wrong decision). Steps that may call a model or M-HUB (start, say, daily_summary, yes, continue, send) run in
 one background thread while the page polls /review/status; code-only steps run inside the request.
 """
 
@@ -20,7 +20,7 @@ from typing import Any
 
 from langgraph.types import Command
 
-from nippo.review import config
+from nippo.review import config, daily
 from nippo.review.graph import RDeps, thread
 from nippo.review.ledger import Ledger, LimitHit
 from nippo.review.send import NotSent, OpenTools, Unknown, send
@@ -40,7 +40,6 @@ class ReviewSite:
     make_deps: Callable[[Callable[[str], None]], RDeps]
     ledger: Ledger
     sender: OpenTools | None = None             # M-HUB tools for 📤; None = real sending off
-    workshop: bool = False
     projects: list[tuple[str, str]] = field(default_factory=list)  # (key, name) from M-HUB for the picker
     job: dict[str, Any] = field(default_factory=dict)
     flash: dict[str, str] = field(default_factory=dict)
@@ -149,8 +148,6 @@ def _spawn(rs: ReviewSite, run: str, kind: str, step: str, work: Callable[[Say],
         msg = ""
         try:
             msg = work(say)
-            if rs.workshop and kind == "send" and msg and type(msg) is str:
-                msg = "Mô phỏng thành công. Đã ghi vào sổ workshop, không gửi ra ngoài."
         except (NotSent, LimitHit) as exc:
             msg = Err(str(exc)) if getattr(exc, "failed", False) else Warn(str(exc))
         except Unknown as exc:
@@ -168,6 +165,11 @@ def _spawn(rs: ReviewSite, run: str, kind: str, step: str, work: Callable[[Say],
 
 def _decision(form: dict[str, list[str]], stage: str) -> tuple[dict | None, str]:
     action = _one(form, "action")
+    if action == "daily_summary" and stage == "review":
+        windows = form.get("window", [])
+        if len(windows) == 1 and windows[0] in daily.WINDOWS:
+            return {"type": action, "window": windows[0]}, action
+        return None, ""
     if action == "say" and stage == "review":
         text = _one(form, "chip") or _one(form, "text")  # a pressed chip wins over what is typed in the box
         if not text:
@@ -188,8 +190,6 @@ def act(rs: ReviewSite, form: dict[str, list[str]], run: str) -> tuple[str, str]
     action = _one(form, "action")
     if action == "start":
         project = _one(form, "project").upper()
-        if rs.workshop and project != "PRJ":
-            return Warn("Workshop chỉ có dự án PRJ."), ""
         if not PROJECT_KEY.fullmatch(project):
             return Warn("Mã dự án không hợp lệ (ví dụ ACME)."), ""
         run = new_run_id(project)
@@ -217,6 +217,8 @@ def act(rs: ReviewSite, form: dict[str, list[str]], run: str) -> tuple[str, str]
     cmd = Command(resume={pending.id: decision})
     if kind == "remind":
         return _remind(rs, cmd, run, st.values, decision["key"]), run
+    if kind == "daily_summary":
+        return _spawn(rs, run, kind, "Đang tóm tắt ngày…", lambda say: _stream(rs, cmd, run, say)), run
     if kind in ("say", "yes"):  # may call the model: keep the server answering
         step = "Model đang hiểu lời bạn…" if kind == "say" else "Áp dụng thay đổi và quét lại…"
         return _spawn(rs, run, kind, step, lambda say: _stream(rs, cmd, run, say)), run

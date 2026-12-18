@@ -164,6 +164,10 @@ def node_details(chain: list[Any]) -> tuple[dict, str]:
             rows.append(("Số ý được giữ", event["kept"]))
         elif name == "answer" and "calls" in event:
             rows.append(("Lượt đọc Chat", event["calls"]))
+        if name in ("fetch", "scan") and (coverage := values.get("activity_coverage")):
+            status = "Đủ" if coverage["complete"] else f'Thiếu ({coverage["error"]})'
+            rows.extend([("Hoạt động", len(values.get("activity", []))),
+                         ("Độ phủ hoạt động", f'{status} · {coverage["pages"]} trang · tới {coverage["oldest"] or "–"}')])
         fields = "".join(f"<dt>{escape(k)}</dt><dd>{escape(str(v))}</dd>" for k, v in rows)
         templates.append(f'<template id="trace-{escape(name)}"><div class="node-grid"><div><h3>Lần hoàn thành gần nhất trên nhánh này</h3>'
                          f'<dl>{fields}</dl></div>{output}</div></template>')

@@ -7,7 +7,7 @@
   "use strict";
   const main = document.getElementById("cols");
   if (!main) return;
-  const NAMES = { ctx: "Bối cảnh", work: "Việc cần làm", chat: "Chat", graph: "Đồ thị & checkpoint" };
+  const NAMES = { ctx: "Tổng quan & nhật ký", work: "Việc cần làm", chat: "Nói với agent", graph: "Đồ thị & checkpoint" };
   const KEY = "nippo.zoom";
   let hint = null, hintTimer = 0, last = null;
 
@@ -123,10 +123,19 @@
   const present = document.getElementById("present-toggle");
   const manage = document.getElementById("manage-toggle");
   function presenting() { return document.body.dataset.mode === "present"; }
+  const brief = main.querySelector(".col-chat > .brief");
+  const wideStage = matchMedia("(min-width:900px)");
+  function placeBrief() {
+    if (!brief) return;
+    const region = presenting() ? (wideStage.matches ? "ctx" : "work") : "chat";
+    (document.getElementById("col-" + region) || byNum(3)).append(brief);
+  }
+  wideStage.addEventListener("change", placeBrief);
   function setPresentation(on) {
     if (on && main.dataset.zoom) zoom(null);
     if (on) document.body.dataset.mode = "present";
     else delete document.body.dataset.mode;
+    placeBrief();
     present.setAttribute("aria-pressed", String(on));
     manage.setAttribute("aria-pressed", String(!on));
     if (on) document.getElementById("graph-box").open = true;
@@ -141,10 +150,15 @@
     window.scrollTo({ top: 0, behavior: "instant" });
   }));
 
+  // A fragment can cross from a zoomed region into a hidden one.
+  main.addEventListener("reveal-region", event => {
+    const col = colOf(event.target);
+    if (main.dataset.zoom && col && !col.classList.contains("zoomed")) zoom(null);
+  });
+
   // a reload (every button posts and reloads) keeps the widened column for this tab
   try {
-    if (sessionStorage.getItem("nippo.present") === "1" ||
-        (sessionStorage.getItem("nippo.present") === null && document.querySelector(".sandbox-tag"))) setPresentation(true);
+    if (sessionStorage.getItem("nippo.present") === "1") setPresentation(true);
     const saved = window.sessionStorage.getItem(KEY), c = saved && document.getElementById("col-" + saved);
     if (c && !presenting()) zoom(c, false);
     if (c && !presenting() && saved === "graph") {  // mermaid draws after load and app.js then sets the fit size: widen after that
@@ -208,64 +222,33 @@
   // the top bar says the keys exist (a button that shows them)
   const top = document.querySelector("header.top");
   if (top) {
+    // A very long brief must remain reachable by page scrolling.
+    const rail = byNum(3);
+    function fitRail() {
+      const height = getComputedStyle(top).position === "sticky" ? top.offsetHeight : 0;
+      main.style.setProperty("--review-top", height + "px");
+      if (!rail) return;
+      const briefHeight = brief && brief.parentElement === rail ? brief.offsetHeight + 16 : 0;
+      const minChat = parseFloat(getComputedStyle(rail.querySelector(".chat")).minHeight) || 0;
+      rail.classList.toggle("tall", height + 24 + minChat + briefHeight > innerHeight);
+    }
+    window.addEventListener("resize", fitRail);
+    window.addEventListener("review-layout", fitRail);
+    const measure = new ResizeObserver(fitRail);
+    measure.observe(top);
+    if (brief) measure.observe(brief);
     const b = document.createElement("button");
     b.type = "button";
     b.className = "theme keys";
     b.textContent = "⌨ Phím";
-    b.title = "Tab: đổi cột · Enter: vào cột · Esc: ra · F: phóng to cột · 1 bối cảnh · 2 việc · 3 chat · 4 đồ thị";
+    b.title = "Tab: đổi cột · Enter: vào cột · Esc: ra · F: phóng to cột · 1 Tổng quan & nhật ký · 2 Việc cần làm · 3 Nói với agent · 4 Đồ thị & checkpoint";
     b.addEventListener("click", function () {
       say([kbd("Tab"), " đổi cột · ", kbd("Enter"), " vào cột · ", kbd("Esc"), " ra cột · ", kbd("F"), " phóng to / thu về · ",
-        kbd("1"), " bối cảnh ", kbd("2"), " việc ", kbd("3"), " chat ", kbd("4"), " đồ thị"], 6000);
+        kbd("1"), " " + NAMES.ctx + " ", kbd("2"), " " + NAMES.work + " ", kbd("3"), " " + NAMES.chat + " ", kbd("4"), " " + NAMES.graph], 6000);
     });
     const theme = document.getElementById("theme-toggle");
     top.insertBefore(b, theme || null);
   }
-})();
-
-// Local table filters never change the graph's review scope or the selected recipients.
-(function () {
-  "use strict";
-  const select = document.querySelector("#filter-issues");
-  if (!select) return;
-  const rows = Array.from(document.querySelectorAll("table.findings tr[data-flags]"));
-  const choices = { "": "Tất cả", ready: "Được phép gửi", overdue: "Trễ hạn", no_start: "Thiếu ngày bắt đầu",
-    no_due: "Thiếu hạn", no_estimate: "Thiếu estimate", unassigned: "Chưa giao" };
-  const matches = (row, key) => !key || row.dataset.flags.split(" ").includes(key);
-  for (const [key, title] of Object.entries(choices)) {
-    const n = rows.filter(row => matches(row, key)).length;
-    if (n) select.add(new Option(title + " (" + n + ")", key));
-  }
-  select.closest(".quick-filter").hidden = false;
-  function filter() {
-    rows.forEach(row => { row.hidden = !matches(row, select.value); });
-    document.querySelectorAll("table.findings tr.grp").forEach(group => {
-      let n = 0;
-      for (let r = group.nextElementSibling; r && !r.classList.contains("grp"); r = r.nextElementSibling) {
-        if (!r.hidden) n++;
-      }
-      group.hidden = n === 0;
-      group.cells[0].textContent = group.cells[0].textContent.replace(/ · \d+ ticket$/, " · " + n + " ticket");
-    });
-    document.querySelectorAll(".rulebar button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.rule === select.value)));
-    document.querySelector("#filter-count").textContent = select.value ? rows.filter(r => !r.hidden).length + "/" + rows.length + " ticket" : "";
-    document.querySelector(".tablecard .scroll").scrollTop = 0;
-  }
-  document.querySelectorAll(".rulebar .flag").forEach(flag => {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.dataset.rule = Array.from(flag.classList).find(name => name in choices);
-    button.className = flag.className;
-    button.title = "Lọc bảng · bấm lại để bỏ lọc";
-    button.append(...flag.childNodes);
-    button.addEventListener("click", () => {
-      select.value = select.value === button.dataset.rule ? "" : button.dataset.rule;
-      filter();
-      if (window.innerWidth < 1120) select.scrollIntoView({ block: "center" });
-    });
-    flag.replaceWith(button);
-  });
-  select.addEventListener("change", filter);
-  filter();
 })();
 
 (function () {
@@ -296,4 +279,119 @@
   });
   window.addEventListener("review-layout", () => choose("route"));
   choose("route");
+})();
+
+// On phones, put supporting counts inside the existing activity disclosure.
+(function () {
+  const phone = matchMedia("(max-width:600px)");
+  document.querySelectorAll(".daily-counts").forEach(counts => {
+    const details = counts.parentElement.querySelector(".daily-details details");
+    const secondary = Array.from(counts.querySelectorAll("span")).slice(1);
+    const compact = document.createElement("div");
+    compact.className = "daily-breakdown";
+    details.querySelector("summary").after(compact);
+    function arrange() {
+      (phone.matches ? compact : counts).append(...secondary);
+    }
+    phone.addEventListener("change", arrange);
+    arrange();
+  });
+})();
+
+// Local filters never change review scope, recipients or the journal window.
+(function () {
+  "use strict";
+  const panel = document.querySelector(".actions");
+  const rows = Array.from(panel?.querySelectorAll("tr[data-window]") || []);
+  if (!rows.length) return;
+  const mobile = matchMedia("(max-width:960px)");
+  const quick = panel.querySelector(".quick-filter");
+  const result = panel.querySelector(".filter-result");
+  const more = panel.querySelector(".more-work");
+  const all = panel.querySelector("#due-all");
+  let rule = "", expanded = false;
+  quick.hidden = false;
+  panel.classList.add("enhanced");
+
+  function render() {
+    const due = panel.querySelector('[name="deadline"]:checked')?.value || "all";
+    const limited = mobile.matches && !expanded && !panel.closest(".zoomed");
+    let count = 0;
+    const totals = new Map();
+    for (const row of rows) {
+      const match = (due === "all" || row.dataset.window === due) &&
+        (!rule || row.dataset.flags.split(" ").includes(rule));
+      if (match) {
+        count++;
+        totals.set(row.parentElement, (totals.get(row.parentElement) || 0) + 1);
+      }
+      row.hidden = !match || (limited && count > 5);
+    }
+    panel.querySelectorAll(".grp").forEach(group => {
+      const n = group.parentElement.querySelectorAll("tr[data-window]:not([hidden])").length;
+      group.hidden = !n;
+      group.querySelector("b").textContent = totals.get(group.parentElement) || 0;
+    });
+    quick.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.rule === rule)));
+    result.hidden = !rule && due === "all";
+    result.querySelector("output").textContent = count + "/" + rows.length + " ticket";
+    panel.querySelector(".action-list").hidden = !count;
+    panel.querySelector(".action-empty").hidden = !!count;
+    more.hidden = !limited || count <= 5;
+    if (!more.hidden) more.textContent = "Xem thêm " + (count - 5) + " việc";
+  }
+
+  function reset() {
+    if (all) all.checked = true;
+    rule = "";
+    expanded = false;
+    render();
+  }
+  quick.addEventListener("click", event => {
+    const button = event.target.closest("button");
+    if (!button) return;
+    rule = button.dataset.rule;
+    expanded = false;
+    render();
+  });
+  panel.querySelector(".deadline-chips")?.addEventListener("change", () => { expanded = false; render(); });
+  result.querySelector("button").addEventListener("click", () => { reset(); quick.querySelector("button").focus(); });
+  more.addEventListener("click", () => {
+    expanded = true;
+    render();
+    rows.filter(row => !row.hidden)[5]?.querySelector("summary")?.focus();
+  });
+  panel.addEventListener("reveal-region", event => {
+    if (!event.target.hidden) return;
+    expanded = true;
+    render();
+    if (event.target.hidden) { reset(); expanded = true; render(); }
+  });
+  mobile.addEventListener("change", render);
+  new MutationObserver(render).observe(panel.closest(".col"), {attributes:true, attributeFilter:["class"]});
+  render();
+})();
+
+// Open all enclosing disclosures before native fragment navigation.
+(function () {
+  function reveal(hash) {
+    if (!/^#(ev|act)-/.test(hash)) return;
+    const target = document.getElementById(hash.slice(1));
+    target?.dispatchEvent(new Event("reveal-region", {bubbles:true}));
+    const view = target?.closest(".daily-views > div");
+    if (view) view.previousElementSibling.previousElementSibling.checked = true;
+    for (let d = target?.closest("details"); d; d = d.parentElement?.closest("details")) {
+      d.open = true;
+    }
+    return target;
+  }
+  document.addEventListener("click", event => {
+    const link = event.target.closest('a[href^="#ev-"], a[href^="#act-"]');
+    if (link) reveal(link.hash);
+  });
+  function followHash() {
+    reveal(location.hash)?.scrollIntoView({block: "nearest"});
+  }
+  window.addEventListener("hashchange", followHash);
+  followHash();
 })();

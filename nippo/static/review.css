@@ -160,7 +160,6 @@ body.rv ::selection{background:var(--accent-soft)}
 .rv .kpi span{color:var(--muted);font-size:12.5px;line-height:1.35}
 .rv .kpi.hot{background:var(--high-soft)}.rv .kpi.hot b{color:var(--high)}
 .rv .kpi.ok{background:var(--good-soft)}.rv .kpi.ok b{color:var(--good)}
-.rv .rulebar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;color:var(--muted)}
 
 /* problem chips: one soft tint per rule */
 .rv .flag{display:inline-block;font-size:12px;font-weight:600;padding:0 7px;border-radius:var(--r-xs);white-space:nowrap;margin:1px 2px 1px 0;
@@ -184,23 +183,8 @@ body.rv ::selection{background:var(--accent-soft)}
 .rv details.brief-fold>summary h2{margin:0;font-size:15px}.rv details.brief-fold:not([open])>summary .sub{flex:1;min-width:0}
 .rv details.brief-fold[open]>summary .sub{display:none}
 
-/* findings table: plain header row, small-caps group rows, the selected rows tinted blue */
+/* work list: plain header row, small-caps group rows, the selected rows tinted blue */
 .rv .tablecard{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);box-shadow:var(--shadow);overflow:hidden}
-.rv .tablecard .head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;padding:14px 16px 10px}
-.rv .tablecard .head h2{margin:0}.rv .tablecard .row{padding:12px 16px;margin:0;border-top:1px solid var(--border);background:var(--surface-2)}
-.rv .tablecard .scroll{max-height:min(62vh,640px);overflow:auto}
-.rv table.findings{font-size:13.5px;border-collapse:separate;border-spacing:0;width:100%}
-.rv table.findings th,.rv table.findings td{border:0;border-top:1px solid var(--line);padding:10px 12px;vertical-align:middle}
-.rv table.findings thead th{position:sticky;top:0;z-index:1;color:var(--muted);background:var(--surface);border-top:0;border-bottom:1px solid var(--border);
-  font-size:12.8px;font-weight:650;text-align:left}
-.rv table.findings tbody tr{transition:background .12s}
-.rv table.findings tbody tr:hover td{background:var(--surface-2)}
-.rv table.findings td.key,.rv table.findings td.st,.rv table.findings td.who{white-space:nowrap}
-.rv table.findings tr.grp th{background:var(--bg);padding:7px 12px;border-top:1px solid var(--border);font-size:11px;font-weight:700;letter-spacing:.04em;
-  text-transform:uppercase;color:var(--muted)}
-.rv table.findings details summary{list-style:none;cursor:pointer}.rv table.findings details summary::-webkit-details-marker{display:none}
-.rv table.findings details small{display:block;color:var(--muted);margin-top:2px}
-.rv table.findings input[type=checkbox]{width:16px;height:16px}
 .rv .status{display:inline-block;font-size:12px;font-weight:550;padding:0 7px;border-radius:var(--r-xs);background:var(--surface);color:var(--text-2);
   border:1px solid var(--border);white-space:nowrap}
 .rv .status.prog{background:var(--accent-soft);color:var(--accent);border-color:var(--accent-line)}
@@ -215,8 +199,9 @@ body.rv ::selection{background:var(--accent-soft)}
 
 /* reminder: "✉ Nhắc" in the row opens one dialog per ticket (header, VI/JA switch, the comment, one 📤) */
 .rv button.rm-open{height:26px;padding:0 10px;font-size:12.5px;font-weight:600;border-radius:var(--r-xs);background:var(--surface);
-  color:var(--accent);border:1px solid var(--accent-line);box-shadow:none;white-space:nowrap;margin:0}
-.rv button.rm-open:hover{background:var(--accent-soft);border-color:var(--accent)}
+  color:var(--muted);border:1px solid var(--border-2);box-shadow:none;white-space:nowrap;margin:0}
+.rv button.rm-open.sendable{background:var(--accent-soft);color:var(--accent);border-color:var(--accent-line);font-weight:700}
+.rv button.rm-open:hover{border-color:currentColor}
 .rv dialog.rm-dlg{width:min(640px,calc(100vw - 32px));max-height:calc(100vh - 48px);padding:0;border:1px solid var(--border);
   border-radius:var(--r);background:var(--surface);color:var(--text);box-shadow:var(--shadow-pop)}
 .rv dialog.rm-dlg::backdrop{background:rgba(16,36,70,.32);backdrop-filter:blur(2px)}
@@ -340,7 +325,22 @@ body.rv ::selection{background:var(--accent-soft)}
 
 /* 3-column layout (cols.css places the columns): the figures read 4 across, or 2 x 2 in the narrow context rail */
 .rv .col-ctx .kpi:nth-child(3){border-left:1px solid var(--border)}.rv .col-ctx .kpi:nth-child(n+3){border-top:0}
-@media(min-width:1400px),(max-width:900px){.rv .col-ctx .kpi:nth-child(3){border-left:0}
+@container context (width < 560px){
+  .rv .col-ctx .kpi:nth-child(3){border-left:0}
   .rv .col-ctx .kpi:nth-child(n+3){border-top:1px solid var(--border)}}
-.rv main.rv[data-zoom]>.col-ctx.zoomed .kpi:nth-child(3){border-left:1px solid var(--border)}
-.rv main.rv[data-zoom]>.col-ctx.zoomed .kpi:nth-child(n+3){border-top:0}
+
+/* Project-wide activity */
+.rv .daily{padding:14px 16px;font-size:13px}
+.rv :is(.daily-views,.deadline-chips)>label{color:var(--muted);border-color:var(--border-2)}
+.rv .daily .sub strong{display:inline-block;margin-left:4px;border-radius:var(--r-xs);padding:3px 7px}
+.rv .daily-counts{background:var(--surface-2);border-radius:var(--r-xs)}
+.rv .daily-counts b{font-size:16px}
+.rv .daily dt{font-weight:600}
+.rv .daily summary{cursor:pointer;color:var(--accent);font-weight:600}
+.rv .daily li{padding:4px 0;border-bottom:1px solid var(--line)}
+.rv .daily time{color:var(--muted);font-variant-numeric:tabular-nums}
+.rv .daily .sub strong.ok{color:var(--good);background:var(--good-soft)}
+.rv .daily .sub strong.warn{color:var(--warn);background:var(--warn-soft)}
+
+.rv .tasks th{background:var(--surface-2);color:var(--muted)}
+.rv .tasks tr:hover td{background:var(--accent-soft)}

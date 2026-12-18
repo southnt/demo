@@ -1,4 +1,4 @@
-"""Who was reminded when: one SQLite table, shared by every review run (so running a review twice cannot bypass limits).
+"""Persistent send limits and daily summary reservations, independent of review checkpoints.
 
 A send reserves its row inside one IMMEDIATE transaction that also re-checks the limits; only then does the send call
 start. A row stays "sending" until the call answers; a timeout or unreadable answer makes it "unknown", which counts
@@ -7,6 +7,7 @@ against the limits and is never retried until a human checks Backlog.
 
 from __future__ import annotations
 
+import json
 import os
 import sqlite3
 import threading
@@ -33,6 +34,27 @@ class Ledger:
         self.conn.execute("""CREATE TABLE IF NOT EXISTS sends (
             approval_id TEXT PRIMARY KEY, run_id TEXT, project TEXT, issue_key TEXT, assignee_id INTEGER,
             state TEXT, at REAL, body_sha TEXT, receipt TEXT DEFAULT '', error TEXT DEFAULT '', pid INTEGER)""")
+
+        self.conn.execute("""CREATE TABLE IF NOT EXISTS daily_summaries (
+            run_id TEXT PRIMARY KEY, result TEXT)""")
+
+    def reserve_summary(self, run: str) -> bool:
+        """Commit before inference. A crash consumes the attempt even across forks."""
+        with self.lock:
+            return self.conn.execute("INSERT OR IGNORE INTO daily_summaries(run_id) VALUES (?)",
+                                     (run,)).rowcount == 1
+
+    def save_summary(self, run: str, result: dict) -> None:
+        """Persist only checked lines, never raw output or prompts."""
+        with self.lock:
+            self.conn.execute("UPDATE daily_summaries SET result=? WHERE run_id=? AND result IS NULL",
+                              (json.dumps(result, ensure_ascii=False), run))
+
+    def cached_summary(self, run: str) -> dict | None:
+        """None means unused, an empty dict means reserved without a result."""
+        with self.lock:
+            row = self.conn.execute("SELECT result FROM daily_summaries WHERE run_id=?", (run,)).fetchone()
+        return json.loads(row[0] or "{}") if row else None
 
     def history(self, project: str, since: float) -> list[dict]:
         with self.lock:

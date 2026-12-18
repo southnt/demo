@@ -1,32 +1,39 @@
 /* /review columns, shared by both themes (loaded after review.css / review-sketch.css; colours stay in the theme).
-   >=1400px: context | work | chat, graph row across the page. 1120-1399: two columns. Narrower: one column, in the
+   >=1400px: context | work | chat, graph row across the page. 961-1399: two columns. Narrower: one column, in the
    order the stage needs (confirm: chat first; drafts / done: work first). cols.js adds the keyboard: Tab between
    columns, Enter in, Esc out, 1-4 jump, F widens one column. */
-.rv main.rv.cols{display:grid;gap:20px;align-items:start;position:relative;
-  grid-template-columns:268px minmax(0,1fr) 360px;grid-template-areas:"ctx work chat" "graph graph graph"}
-.rv main.rv.cols.noctx{grid-template-columns:minmax(0,1fr) 360px;grid-template-areas:"work chat" "graph graph"}
+.rv main.rv.cols{display:grid;gap:20px;--rail:clamp(320px,50vw - 380px,340px);align-items:start;position:relative;
+  grid-template-columns:var(--rail) minmax(0,1fr) var(--rail);grid-template-areas:"ctx work chat" "graph graph graph"}
+.rv main.rv.cols.noctx{grid-template-columns:minmax(0,1fr) 340px;grid-template-areas:"work chat" "graph graph"}
 .rv main.rv.cols>.col{display:flex;flex-direction:column;gap:16px;min-width:0;width:auto;position:relative;scroll-margin-top:84px}
 .rv main.rv.cols>.col>*{margin:0}
 .rv .chat .scrollbox{position:relative}
 .rv .chat:has(.ask.confirm) .scrollbox{min-height:0}
 .rv .chat .dock:has(.ask.confirm){min-height:0;overflow:auto}
-@media(min-width:1200px) and (max-width:1399px){
+@media(min-width:961px) and (max-width:1399px){
   .rv header.top:has(#present-toggle){gap:6px}
   .rv header.top:has(#present-toggle) :is(button.theme,details.new>summary){padding-inline:8px}
   .rv header.top:has(#present-toggle) select{max-width:20vw}
+}
+@media(min-width:961px) and (max-width:1280px){
+  .rv header.top:has(#present-toggle) select{max-width:clamp(105px,calc(100vw - 935px),210px)}
+  .rv header.top:has(#present-toggle) :is(button,details.new>summary,nav a){padding-inline:5px}
+  .rv header.top h1,.rv header.top nav{gap:6px}
+  .rv header.top h1{margin-right:0}
 }
 .rv main.rv.cols>.col-ctx{grid-area:ctx}.rv main.rv.cols>.col-work{grid-area:work}
 .rv main.rv.cols>.col-chat{grid-area:chat;align-self:stretch;order:0}.rv main.rv.cols>.col-graph{grid-area:graph;margin-top:4px}
 .rv main.rv.cols>.col:focus{outline:0}
 .rv main.rv.cols>.col:focus-visible{outline:2px solid var(--accent,var(--blue,#2055d5));outline-offset:6px;border-radius:6px}
-/* the context rail: stacked figures, one rule per row with its count on the right */
+/* the context rail: adapt to the actual rail, including zoom and presentation */
 .rv .col-ctx .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+.rv .col-ctx{container:context / inline-size}
+@container context (min-width:560px){
+  .rv .col-ctx .kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
 .rv .col-ctx .kpi span{font-size:12px}
-.rv .col-ctx .rulebar{flex-direction:column;align-items:stretch;gap:4px}
-.rv .col-ctx .rulebar .flag{display:flex;justify-content:space-between;align-items:baseline;margin:0;padding:3px 9px;font-size:12.5px;white-space:normal}
-.rv .col-ctx .rulebar>span:not(.flag){font-size:12px;padding:2px 2px 0}
-.rv .col-ctx .brief{padding:14px 14px 12px}.rv .col-ctx .brief ul{padding-left:18px}
-.rv .col-ctx .brief>p:first-of-type:has(b){padding:8px 10px}
+.rv .col .brief{padding:14px 14px 12px}.rv .col .brief ul{padding-left:18px}
+.rv .col .brief>p:first-of-type:has(b){padding:8px 10px}
 .rv .col-ctx .rulenote{margin:-6px 2px 0;font-size:12px}
 /* graph row: where the run is saved, what the last press changed, what the model sees */
 .rv .col-graph .runid{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;padding:0 4px;font-size:12.5px;color:var(--muted,#5b6472)}
@@ -36,9 +43,6 @@
 .rv .col-graph details.policy p{margin:4px 0 0;max-width:72rem}
 /* the graph row is ~1400px wide: room for a taller drawing than the old side card */
 .rv .col-graph .graph pre:is(.mermaid,.diagram){max-height:440px}
-/* the work column is ~700-1000px: a 7-column table, so tighter cells and the title may wrap */
-.rv .col-work table.findings td,.rv .col-work table.findings th{padding-left:8px;padding-right:8px}
-.rv .col-work table.findings td.who,.rv .col-work table.findings td.st{white-space:nowrap}
 .rv details.ticket>summary{display:flex;align-items:baseline;gap:5px;cursor:pointer;list-style:none;min-height:28px}
 .rv details.ticket>summary::-webkit-details-marker{display:none}
 .rv details.ticket>summary::before{content:"▸";color:var(--accent,var(--rust));flex:none}
@@ -56,12 +60,9 @@
 }
 
 @media(max-width:1399px){
-  .rv main.rv.cols{grid-template-columns:minmax(0,1fr) 360px;grid-template-areas:"ctx chat" "work chat" "graph graph"}
-  .rv .col-ctx .kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
-  .rv .col-ctx .rulebar{flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px}
-  .rv .col-ctx .rulebar .flag{display:inline-flex;gap:4px;padding:0 7px;font-size:12px;white-space:nowrap}
+  .rv main.rv.cols{grid-template-columns:minmax(0,1fr) 340px;grid-template-areas:"ctx chat" "work chat" "graph graph"}
 }
-@media(max-width:1119px){
+@media(max-width:960px){
   .rv main.rv.cols,.rv main.rv.cols.noctx{display:flex;flex-direction:column;align-items:stretch}
   .rv main.rv.cols>.col{order:2}.rv main.rv.cols>.col-ctx{order:1}.rv main.rv.cols>.col-chat{order:3}.rv main.rv.cols>.col-graph{order:9}
   .rv main.rv.cols[data-stage=confirm]>.col-chat{order:0}
@@ -69,16 +70,12 @@
   .rv main.rv.cols[data-stage=busy]>.col-graph{order:0}
   .rv main.rv.cols .chat{position:static;max-height:none}.rv main.rv.cols .chat .scrollbox{max-height:50vh}
 }
-@media(max-width:900px){.rv .col-ctx .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 /* F: one column across the page; the others leave the screen but keep their size (mermaid still measures labels) */
 .rv main.rv.cols[data-zoom]{display:block}
 .rv main.rv.cols[data-zoom]>.col:not(.zoomed){position:absolute!important;left:-300vw;top:0;width:min(100%,1200px);visibility:hidden}
 .rv main.rv.cols[data-zoom]>.col-chat.zoomed{max-width:980px;margin:0 auto}
 .rv main.rv.cols[data-zoom]>.col-ctx.zoomed{max-width:980px;margin:0 auto}
-.rv main.rv.cols[data-zoom]>.col-ctx.zoomed .kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
-.rv main.rv.cols[data-zoom]>.col-ctx.zoomed .rulebar{flex-direction:row;flex-wrap:wrap}
-.rv main.rv.cols[data-zoom] .col-work .tablecard .scroll{max-height:none}
 .rv main.rv.cols[data-zoom] .col-graph .graph pre:is(.mermaid,.diagram){max-height:calc(100vh - 230px)}
 .rv .zoombar{display:flex;align-items:center;gap:12px;margin:0 0 12px;padding:8px 14px;font-size:13.5px;border-radius:10px;
   background:var(--accent-soft,var(--card-2,#eaf1ff));border:1px solid var(--border,var(--line,#dce3ee))}
@@ -129,15 +126,9 @@
 /* Review availability and local filters */
 .rv .runbar #pill{white-space:normal;max-width:100%;box-sizing:border-box;line-height:1.65}
 .rv .runbar #pill::before{flex:none}
-.rv .sandbox-tag,.rv .eligible{font-size:12px;font-weight:600;padding:3px 8px;border-radius:5px;background:#e1f6ee;color:#125740}
-.rv .sandbox-tag{background:#fff0cf;color:#754200;white-space:normal}
-.rv .quick-filter:not([hidden]){display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.rv .quick-filter label,.rv #filter-count{font-size:12px;color:var(--muted)}
-.rv .quick-filter select{font:inherit;font-weight:600;color:inherit;height:30px;padding:0 5px;max-width:100%}
-.rv .rulebar button.flag{height:auto;cursor:pointer;border:1px solid transparent;box-shadow:none;text-align:left}
-.rv .rulebar button.flag:is(:hover,[aria-pressed=true]){border-color:currentColor;outline-offset:2px}
+.rv .eligible{font-size:12px;font-weight:600;padding:3px 8px;border-radius:5px;background:#e1f6ee;color:#125740}
 .rv .runbar .inspect-link{margin-left:auto;padding:3px 9px;height:auto;font-size:12px}
-.rv[data-mode=present] .inspect-link,.rv .findings tr[hidden]{display:none}
+.rv[data-mode=present] .inspect-link,.rv .actions [hidden]{display:none!important}
 .rv .inspect-menu:not([hidden]){display:flex;flex-wrap:wrap;gap:4px;margin:9px 0 4px;padding:4px;
   background:var(--bg,#f5f7fb);border:1px solid var(--line,#dce3ee);border-radius:9px}
 .rv .inspect-menu button{flex:1 0 auto;margin:0;padding:0 9px;font-size:12.5px;font-weight:600;height:33px;
@@ -181,6 +172,7 @@
   .rv[data-mode=present] main.rv.cols>.col-graph{order:0}
   .rv[data-mode=present] main.rv.cols>.col-chat{order:1}
   .rv[data-mode=present] main.rv.cols>.col-ctx{order:2}
+  .rv[data-mode=present] main.rv.cols>.col-work{order:3}
   .rv header.top .pickrun{max-width:100%}
   .rv header.top .pickrun select{min-width:0;max-width:calc(100vw - 130px)}
   .rv .runbar>*{min-width:0;max-width:100%}
@@ -191,12 +183,7 @@
   .rv .execution li{padding-left:40px}
   .rv .runid,.rv .runbar code,.rv .inspect-panel code{overflow-wrap:anywhere}
 }
-.rv .guide{font-size:14px;line-height:1.65;padding:8px}
-.rv .guide ol{margin:8px 0;padding-left:22px}
-.rv .guide li{margin:8px 0}
-.rv .guide li::marker{color:var(--accent,#244bc4);font-weight:700}
 .rv .inspect-menu button{text-align:center}
-.rv header.top:has(.sandbox-tag) nav{display:none}
 .rv #graph pre.diagram{background:radial-gradient(#d2deef 0.85px,transparent 1px) 0 0/16px 16px,#f8faff;
   border:1px solid #d5deec;border-radius:10px;display:flex;overflow:auto;min-width:0;max-height:520px;
   margin:10px 0 0;padding:8px;white-space:normal}
@@ -219,36 +206,13 @@
 .rv .diff-kpi{display:flex;flex-wrap:wrap;gap:8px;margin:5px 0 12px}
 .rv .diff-kpi span{background:#edf3ff;color:#234583;border-radius:6px;padding:5px 9px;font-size:13px}
 .rv .diff-kpi b{margin-left:5px}
-.rv .quick-filter select{background:var(--surface,var(--field,#fff));border:1px solid #8698af;border-radius:6px}
-.rv header.top .sandbox-tag{margin-right:auto}
 .rv .execution .facts:empty{display:none}
 .rv .col-graph .inspect-panel[hidden]{display:none}
 @media(max-width:600px){
   .rv header.top{position:static;gap:7px}
+  .rv header.top button.keys{display:none}
   .rv .inspect-menu button{min-height:38px}
-  .rv .col-ctx .rulebar button.flag{min-height:32px}
   .rv .rm-open{min-height:32px}
-}
-/* Keep a ticket, its owner, and the reminder control together on narrow screens. */
-@media(max-width:700px){
-  .rv .col-work .tablecard .scroll{max-height:72vh}
-  .rv .col-work table.findings,.rv .col-work table.findings tbody{display:block;min-width:0;width:100%}
-  .rv .col-work table.findings thead{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
-  .rv .col-work table.findings tr[data-flags]:not([hidden]){display:grid;gap:6px 8px;align-items:center;
-    grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"key status" "title title" "who send" "flags flags";
-    padding:12px;border-top:1px solid var(--line,#dae1ef)}
-  .rv .col-work table.findings tbody tr[data-flags] td{display:block;white-space:normal;padding:0;border:0;min-width:0;overflow-wrap:anywhere}
-  .rv .findings td.key{grid-area:key}
-  .rv .findings td:nth-child(2){grid-area:title;font-size:14px;font-weight:550}
-  .rv .findings td.who{grid-area:who}
-  .rv .findings td.who::before{content:"Phụ trách · ";color:var(--muted);font-size:12px}
-  .rv .findings td.st{grid-area:status;justify-self:end}
-  .rv .findings td:nth-child(5){grid-area:flags}
-  .rv .findings td:nth-child(6){grid-area:send;justify-self:end}
-  .rv .findings td .rm-open{min-height:36px}
-  .rv .findings .status,.rv .findings .nudge{max-width:135px;white-space:normal;overflow-wrap:anywhere}
-  .rv .findings td.key .tk{white-space:normal;overflow-wrap:anywhere}
-  .rv .tablecard .head{padding:12px}
 }
 
 /* Execution roles and route are independent. The border follows the latest action. */
@@ -303,7 +267,7 @@
 }
 .rv:not([data-mode=present]) .runbar:has(.inspect-link:not([hidden])) ol.path:not(.live){display:none}
 .rv:not([data-mode=present]) .chat:has(.read-chat) .scrollbox{min-height:0}
-@media(min-width:1120px){
+@media(min-width:961px){
   .rv:not([data-mode=present]) .chat:has(.read-chat){min-height:390px}
 }
 @media(min-width:900px){
@@ -316,4 +280,152 @@
 
 @media(max-width:700px){
   .rv #graph-box:has(pre.diagram) .actors::before{content:"Vuốt ngang để xem các node · Chạm để mở";flex-basis:100%;color:var(--muted)}
+}
+
+/* Native window controls must switch the same way in both review themes. */
+.rv :is(.daily-views,.deadline-chips){display:flex;flex-wrap:wrap;gap:6px}
+.rv :is(.daily-views,.deadline-chips)>input{position:absolute;opacity:0;pointer-events:none}
+.rv :is(.daily-views,.deadline-chips)>label{cursor:pointer;padding:5px 10px;border:1px solid;border-radius:16px}
+.rv :is(.daily-views,.deadline-chips)>input:checked+label{font-weight:700;text-decoration:none;
+  background:var(--accent-soft,var(--mint));color:var(--accent,var(--green-ink));border-color:currentColor;box-shadow:inset 0 0 0 1px currentColor}
+.rv :is(.daily-views,.deadline-chips)>input:focus-visible+label{outline:2px solid;outline-offset:2px}
+.rv .daily-views>div{order:1;flex:1 0 100%;min-width:0;overflow-wrap:anywhere}
+.rv .daily-views>input:not(:checked)+label+div{display:none}
+.rv .daily-counts,.rv .daily dd{display:flex;flex-wrap:wrap;gap:4px 14px}
+.rv .daily dl{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;max-height:15rem;overflow:auto}
+.rv .daily dd{margin:0;min-width:0}
+.rv .daily ul{max-height:18rem;overflow:auto;padding-left:20px}
+
+.rv .kpi small{order:-1;color:var(--accent,var(--green-ink));font-size:11.5px;font-weight:600;text-align:center}
+.rv .brief details summary,.rv .daily summary{cursor:pointer;color:var(--accent,var(--green-ink));font-size:12.5px;font-weight:600}
+.rv .daily-head{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 14px;margin-bottom:6px}
+.rv .daily-head h2,.rv .daily .daily-head .sub{margin:0}
+.rv .daily .daily-head .sub{font-size:12px}
+.rv .daily-details details{margin:0}
+.rv .daily .daily-counts{column-gap:10px;padding:6px 10px}
+.rv .daily .sub{margin:4px 0}
+.rv .daily-counts .zero{color:var(--muted)}
+.rv .daily-counts .zero b{font-size:inherit;font-weight:500}
+.rv .daily-details,.rv .daily-submit{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;align-items:center}
+.rv .daily-details details[open]{flex:1 0 100%;min-width:0}
+.rv .daily-submit small{font-size:12px;color:var(--muted)}
+.rv .daily-summary{border-left:3px solid var(--accent,var(--green-ink));background:var(--accent-soft,var(--mint));
+  margin-top:8px;padding:6px 10px;border-radius:0 6px 6px 0}
+.rv .daily-summary h3,.rv .daily-summary ul{margin:0}
+.rv .daily-summary ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));column-gap:22px}
+.rv .daily-summary li{padding:2px 0;border:0}
+.rv .daily-summary a[href^="#"]{display:inline-block;padding:0 7px;background:var(--surface,var(--field));
+  color:var(--accent,var(--green-ink));border:1px solid var(--accent-line,var(--green-line));border-radius:12px;
+  font-size:12px;font-weight:600;text-decoration:none}
+.rv .daily-summary a[href^="#"]:hover{text-decoration:underline}
+.rv .daily-summary a[href^="#"]:focus-visible{outline:2px solid currentColor;outline-offset:1px}
+.rv :is([id^="ev-"],[id^="act-"]){scroll-margin-top:6rem}
+.rv :is([id^="ev-"],[id^="act-"]):target{background:var(--accent-soft,var(--mint));outline:2px solid var(--accent,var(--green-ink));outline-offset:-2px}
+.rv .deadline-chips>input:not(:checked)+label.zero{color:var(--muted);border-color:var(--line);background:var(--surface-2,var(--card-2))}
+
+/* Native filtering also works before or without the JS that repaginates the rows. */
+.rv .actions:not(.enhanced):has(#due-overdue:checked) tbody:not(:has([data-window=overdue])),
+.rv .actions:not(.enhanced):has(#due-overdue:checked) tr[data-window]:not([data-window=overdue]),
+.rv .actions:not(.enhanced):has(#due-today:checked) tbody:not(:has([data-window=today])),
+.rv .actions:not(.enhanced):has(#due-today:checked) tr[data-window]:not([data-window=today]),
+.rv .actions:not(.enhanced):has(#due-tomorrow:checked) tbody:not(:has([data-window=tomorrow])),
+.rv .actions:not(.enhanced):has(#due-tomorrow:checked) tr[data-window]:not([data-window=tomorrow]),
+.rv .actions:not(.enhanced):has(#due-upcoming:checked) tbody:not(:has([data-window=upcoming])),
+.rv .actions:not(.enhanced):has(#due-upcoming:checked) tr[data-window]:not([data-window=upcoming]){display:none}
+.rv .actions:not(.enhanced):has(input:checked+label.zero) .action-empty{display:block!important}
+.rv .actions:not(.enhanced):has(input:checked+label.zero) .action-list{display:none}
+.rv .actions{container:work / inline-size;padding:14px 16px;font-size:13px;overflow:visible;overflow-wrap:anywhere}
+.rv .actions h2{margin:0}
+.rv .actions .sub{margin:4px 0;font-size:12px}
+.rv :is(.deadline-chips,.quick-filter,.limits,.filter-result){display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin:8px 0}
+.rv .actions :is(.deadline-chips label,.quick-filter button,.reset-filter){
+  padding:4px 9px;font:inherit;font-size:12.5px;line-height:1.55;height:auto;border:1px solid var(--line);
+  border-radius:16px;background:transparent;box-shadow:none;color:inherit}
+.rv .actions :is(.quick-filter button:hover,.deadline-chips label:hover,.reset-filter:hover){border-color:currentColor}
+.rv .actions .quick-filter button[aria-pressed=true],.rv .actions .deadline-chips input:checked+label{
+  color:var(--accent,var(--green-ink));background:var(--accent-soft,var(--mint));font-weight:700;
+  border-color:currentColor;box-shadow:inset 0 0 0 1px currentColor}
+.rv .actions .quota{flex-basis:auto;margin-right:auto}
+.rv .actions .more-work{margin:12px auto 0;display:block}
+.rv .actions table.tasks{width:100%;min-width:0;table-layout:fixed;border-collapse:separate;border-spacing:0;margin:0;font-size:13px}
+.rv .tasks :is(td,th){border:0;border-bottom:1px solid var(--line);padding:8px 5px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+.rv .tasks th{box-sizing:border-box}
+.rv .tasks thead th{position:sticky;top:var(--review-top,76px);z-index:1}
+.rv .tasks th.subject{width:36%}
+.rv .tasks th.who{width:13%}
+.rv .tasks th.reason{width:22%}
+.rv .tasks th.next{width:29%}
+.rv .tasks .ticket-title{font-size:13.5px;font-weight:600}
+.rv .tasks .ticket small{display:block;color:var(--muted)}
+.rv .tasks .meta{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:4px}
+.rv .tasks .next>div{margin-bottom:5px}
+.rv .tasks :is(.tk,code,.status,.flag,.nudge){max-width:100%;box-sizing:border-box;white-space:normal;overflow-wrap:anywhere}
+.rv .tasks .flag{padding-inline:5px}
+.rv .tasks .rm-open{min-height:32px}
+.rv .actions :focus-visible{outline:2px solid var(--accent,var(--green-ink));outline-offset:2px}
+.rv .tasks :is(summary,button,a){scroll-margin-top:132px}
+.rv .tasks tr[id]:target{scroll-margin-top:calc(var(--review-top,76px) + 56px)}
+.rv .tasks tr[id]:target td{background:var(--accent-soft,var(--mint))}
+.rv .tasks .grp th{font-weight:700}
+.rv .actions:not(.enhanced):has(.deadline-chips input:not(#due-all):checked) .grp .group-count{display:none}
+@media(min-width:961px){
+  .rv:not([data-mode]) main.rv.cols[data-stage=busy]:not([data-zoom]){grid-template-areas:"graph graph graph" "ctx work chat"}
+  .rv:not([data-mode]) main.rv.cols.noctx[data-stage=busy]:not([data-zoom]){grid-template-areas:"graph graph" "work chat"}
+  .rv:not([data-mode]) main.rv.cols[data-stage=busy]>.col-graph{order:-1}
+}
+@media(min-width:961px) and (max-width:1399px){
+  .rv:not([data-mode]) main.rv.cols[data-stage=busy]:not([data-zoom]){grid-template-areas:"graph graph" "ctx chat" "work chat"}
+}
+.rv .shortcuts{display:none}
+.rv .brief{overflow-wrap:anywhere}
+.rv .daily-summary ul{max-height:none;overflow:visible}
+@container work (max-width:620px){
+  .rv .actions table.tasks,.rv .tasks tbody{display:block}
+  .rv .tasks thead{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
+  .rv .tasks tbody tr{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;border-top:1px solid var(--line);padding:14px 0}
+  .rv .tasks tbody td{padding:0;border:0;min-width:0}
+  .rv .tasks td.subject{display:flex;flex-direction:column}
+  .rv .tasks .meta{order:-1;justify-content:space-between;margin:0 0 6px}
+  .rv .tasks td.who::before{content:"Phụ trách · ";color:var(--muted)}
+  .rv .tasks .rm-open{display:block;min-height:38px;margin-left:auto}
+}
+@container context (max-width:400px){
+  .rv .col-ctx .daily{padding:12px}
+  .rv .daily-views{gap:4px}
+  .rv .daily-views>label{font-size:12px;padding:5px 6px}
+  .rv .daily dl{display:block}
+  .rv .daily dd{margin-bottom:8px}
+  .rv .daily-counts span:first-of-type{flex-basis:100%}
+}
+@media(max-width:960px){
+  .rv:not([data-mode]) .cols:not([data-zoom]) .shortcuts{display:flex;gap:20px;font-size:13px;font-weight:600}
+  .rv main.rv.cols>.col-ctx{gap:10px}
+  .rv .actions :is(.quick-filter button,.deadline-chips label){min-height:34px;box-sizing:border-box}
+}
+@media(min-width:961px){
+  .rv:not([data-mode]) main.rv.cols:not([data-zoom])>.col-chat{
+    position:sticky;top:calc(var(--review-top,65px) + 12px);align-self:start;max-height:calc(100dvh - var(--review-top,65px) - 24px)}
+  .rv:not([data-mode]) main.rv.cols>.col-chat .chat{position:static;min-height:350px;min-width:0}
+  .rv:not([data-mode]) main.rv.cols>.col-chat .scrollbox{min-height:0}
+  .rv .col-chat .brief{flex:none}
+  .rv:not([data-mode]) main.rv.cols:not([data-zoom])>.col-chat.tall{
+    position:relative;top:auto;max-height:none}
+}
+
+.rv .daily-breakdown:not(:empty){display:flex;gap:4px 12px;flex-wrap:wrap;margin-top:6px}
+@media(max-width:600px){
+  .rv header.top:has(#present-toggle) :is(button.theme,details.new>summary){padding-inline:8px}
+  .rv header.top:has(#present-toggle) .mode-switch button{padding-inline:6px}
+  .rv header.top nav{order:-1;margin-left:auto}
+  .rv header.top h1{order:-2}
+  .rv header.top nav a{padding-inline:6px}
+  .rv .col-ctx .kpi{padding:7px 8px}
+  .rv .col-ctx .daily{padding:9px 12px}
+  .rv .daily .daily-counts{padding:3px 8px}
+  .rv .daily-details{gap:4px 8px}
+  .rv .daily-details summary{font-size:12px}
+  .rv .daily-submit,.rv .daily-details{margin-top:5px}
+  .rv main.rv.cols{gap:12px}
+  .rv .runbar{padding:9px 12px;margin-bottom:10px}
+  .rv .actions{padding:10px 12px}
 }

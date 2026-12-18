@@ -374,8 +374,6 @@ def make_server(site: Site, port: int = 8765) -> HTTPServer:
                 return self._send(303, headers={"Location": url.path, "Set-Cookie": cookie})
             if not self._authed():
                 return self._send(403, "Mở đúng URL có token mà lệnh `nippo web` đã in ra.")
-            if url.path == "/" and site.review and site.review.workshop:
-                return self._send(303, headers={"Location": "/review"})
             name = url.path.removeprefix("/static/")
             if url.path.startswith("/static/") and name in FILES and (STATIC / name).is_file():
                 ctype = FILES[name] if FILES[name].startswith("font/") else f"{FILES[name]}; charset=utf-8"

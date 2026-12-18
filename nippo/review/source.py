@@ -8,19 +8,24 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import logging
 import os
 import re
 from collections.abc import Awaitable, Callable
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from nippo.review.daily import project_event
 from nippo.review.rules import norm_issue
-from nippo.sources import ICT, call
+from nippo.sources import ICT, call, to_ict
+
+logger = logging.getLogger(__name__)
+ACTIVITY_TIMEOUT = 6
 
 Reader = Callable[[str, dict], Awaitable[Any]]
 OpenReader = Callable[[str], Awaitable[Reader]]  # project key → reader
-READ_TOOLS = frozenset({"get_project", "count_issues", "get_issues", "get_project_users", "get_issue"})
+READ_TOOLS = frozenset({"get_project", "count_issues", "get_issues", "get_project_users", "get_issue", "get_space_activities"})
 DIR_TOOLS = ("get_project_list", "get_space")  # read-only, for the project picker and ticket links
 OPEN_STATUS_IDS = [1, 2, 3]  # Backlog's built-in Open, In Progress, Resolved; Closed (4) is not read
 CLOSED_STATUS_ID = 4         # total − closed − built-in open = tickets in the project's custom statuses
@@ -88,7 +93,52 @@ def _count(res: Any) -> int:
     raise SourceError(f"count_issues trả về dạng lạ: {type(res).__name__}")
 
 
-async def read_project(read: Reader, key: str, say: Callable[[str], None] = lambda _: None) -> dict:
+async def read_activities(read: Reader, project_id: int, as_of: datetime, days: int = 7,
+                          *, project_key: str | None = None) -> tuple[list[dict], dict]:
+    """Read the space feed under a separate total budget. Only completed pages establish coverage."""
+    as_of = as_of.astimezone(ICT)
+    lower = as_of - timedelta(days=days)
+    events: dict[int, dict] = {}
+    oldest = None
+    pages = 0
+    error = None
+    args = {"order": "desc", "count": PAGE}
+    try:
+        async with asyncio.timeout(ACTIVITY_TIMEOUT):
+            for _ in range(3):
+                batch = await read("get_space_activities", args)
+                if not isinstance(batch, list):
+                    raise SourceError("Invalid activity page")
+                pages += 1
+                if not batch:
+                    break
+                cursor = min(int(row["id"]) for row in batch)  # maxId is exclusive
+                if "maxId" in args and cursor >= args["maxId"]:
+                    error = "stalled"
+                    break
+                times = [to_ict(row["created"]) for row in batch]
+                for row, at in zip(batch, times, strict=True):
+                    if (row.get("project") or {}).get("id") != project_id or not lower <= at <= as_of:
+                        continue
+                    aid = int(row["id"])
+                    if aid not in events:
+                        events[aid] = project_event(row, project_key)
+                oldest = min(times) if oldest is None else min(oldest, *times)
+                if oldest < lower:
+                    break
+                args = {**args, "maxId": cursor}
+            else:
+                error = "page_limit"
+    except Exception as exc:  # noqa: BLE001 - optional feed must never block the issue review
+        error = type(exc).__name__
+    if error:
+        logger.warning("Partial activity coverage after %d pages (%s)", pages, error)
+    return list(events.values()), {"complete": error is None, "oldest": oldest.isoformat() if oldest else None,
+                                   "pages": pages, "error": error}
+
+
+async def read_project(read: Reader, key: str, say: Callable[[str], None] = lambda _: None,
+                       clock: Callable[[], datetime] = lambda: datetime.now(ICT)) -> dict:
     """Every not-closed ticket of the project, page by page, with the counts that tell whether we got them all."""
     proj = await read("get_project", {"projectKey": key})
     if not isinstance(proj, dict) or not isinstance(proj.get("id"), int):
@@ -126,7 +176,10 @@ async def read_project(read: Reader, key: str, say: Callable[[str], None] = lamb
     members = [{"id": u["id"], "name": str(u.get("name", ""))} for u in users or []
                if isinstance(u, dict) and isinstance(u.get("id"), int)]
     issues = sorted(seen.values(), key=lambda i: int(i["key"].rsplit("-", 1)[1]))
-    return {"project": key, "project_id": pid, "fetched_at": datetime.now(ICT).isoformat(timespec="seconds"),
+    as_of = clock().astimezone(ICT).replace(microsecond=0)
+    activity, coverage = await read_activities(read, pid, as_of, project_key=key)
+    return {"project": key, "project_id": pid, "fetched_at": as_of.isoformat(),
+            "activity": activity, "activity_coverage": coverage,
             "total_all": total_all, "total_open": want, "other_status": other,
             "issues": issues, "members": members,
             "statuses": sorted({i["status"] for i in issues}), "types": sorted({i["type"] for i in issues})}

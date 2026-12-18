@@ -10,7 +10,7 @@ re-checks the ticket and the limits, `record` writes an immutable approval of ex
 to `review` (it stays open; a new run is ＋ Lượt mới). The server then sends that one approval (send.py), outside the graph.
 Interrupt nodes (review, confirm) re-run from the top on resume: their payload is built from state only and nothing is
 written before interrupt(). Code decides facts, recipients and limits; the model only runs in `understand`, `brief` and
-an `investigate` answer (one digest of the Google Chat messages code read), and each falls back to code if it fails.
+a daily summary or an `investigate` answer (one digest of the Google Chat messages code read), and each falls back to code if it fails.
 Nothing here sends.
 """
 
@@ -35,7 +35,7 @@ from langgraph.runtime import Runtime
 from langgraph.types import interrupt
 
 from nippo.graph import clean_text
-from nippo.review import activity, config, investigate, rules
+from nippo.review import activity, config, daily, investigate, rules
 from nippo.review.answer_ja import (
     JA_FALLBACK,
     JA_NOOP,
@@ -52,6 +52,7 @@ from nippo.sources import ICT, ISSUE_KEY, has_secret, redact
 
 logger = logging.getLogger(__name__)
 MAX_TEXT, MAX_BODY, MAX_OTHER = 500, 4000, 120
+BRIEF_FIELD_LIMIT = 800
 
 
 class RState(TypedDict, total=False):
@@ -61,13 +62,18 @@ class RState(TypedDict, total=False):
     scope: dict              # config.ProjectCfg as a dict, fixed for the run
     snapshot: str            # path of data/review/<run>/snapshot.json
     snapshot_hash: str
+    activity: list[dict]
+    activity_coverage: dict
     coverage: dict           # got / want / total / complete
     filters: dict
     analysis_revision: int
     findings: list[dict]
+    actions: list[dict]
+    due_windows: dict[str, list[str]]
     stats: dict
     facts_hash: str
     briefing: dict
+    daily_summary: dict
     conversation: list[dict]
     message: dict            # the human's last words, waiting for `understand`: {text, blocked}
     intent: dict             # understood + checked by code
@@ -92,7 +98,7 @@ class RDeps:
     fallback: Any = field(default_factory=ScriptedBrain)
     chat: Callable[[str], ChatSource] | None = None  # project → chat.ChatSource for `investigate`; None = not connected
     now: Callable[[], float] = time.time
-    today: Callable[[], date] = lambda: datetime.now(ICT).date()
+    snapshot_clock: Callable[[], datetime] = lambda: datetime.now(ICT)
     say: Callable[[str], None] = lambda _: None
 
 
@@ -146,7 +152,7 @@ def scope(state: RState, runtime: Runtime[RDeps]) -> RState:
             "audit": _add({}, "code", node="scope", text=f"Cấu hình {cfg.key}: " + (
                 "đã khai báo" if cfg.declared else "mặc định") + f", ngôn ngữ comment {cfg.lang}, "
                 f"giới hạn {cfg.limits.text()}"),
-            "origin": "review", "today": runtime.context.today().isoformat(), "briefing": {}, "drafts": [],
+            "origin": "review", "briefing": {}, "drafts": [],
             "approvals": [], "selection": {}, "pending": None}
 
 
@@ -154,7 +160,7 @@ def fetch(state: RState, runtime: Runtime[RDeps]) -> RState:
     d = runtime.context
 
     async def go() -> dict:
-        return await read_project(await d.open_reader(state["project"]), state["project"], d.say)
+        return await read_project(await d.open_reader(state["project"]), state["project"], d.say, d.snapshot_clock)
     snap = asyncio.run(go())
     path, sha = save_snapshot(d.root, state["run_id"], snap)
     got, want = len(snap["issues"]), snap["total_open"]
@@ -163,14 +169,22 @@ def fetch(state: RState, runtime: Runtime[RDeps]) -> RState:
     text = (f"Đọc {got}/{want} ticket chưa đóng ({snap['total_all']} ticket cả dự án) bằng tool đọc; lưu snapshot "
             f"sha256 {sha[:12]}… Không lưu mô tả và comment." + ("" if cov["complete"] else " CHƯA ĐỦ → khóa phần nhắc.")
             + (f" Gồm {cov['other']} ticket ở trạng thái tùy chỉnh." if cov["other"] else ""))
-    return {"snapshot": path, "snapshot_hash": sha, "coverage": cov, "audit": _add(state, "code", node="fetch", text=text)}
+    return {"today": datetime.fromisoformat(snap["fetched_at"]).astimezone(ICT).date().isoformat(),
+            "snapshot": path, "snapshot_hash": sha, "coverage": cov,
+            "activity": snap.get("activity", []), "activity_coverage": snap.get("activity_coverage", {}),
+            "audit": _add(state, "code", node="fetch", text=text)}
 
 
 def scan(state: RState, runtime: Runtime[RDeps]) -> RState:
-    rows, stats = _scan(runtime.context, state, _snap(state), state["filters"])
+    snap = _snap(state)
+    rows, stats = _scan(runtime.context, state, snap, state["filters"])
+    cfg, today = _cfg(state), date.fromisoformat(state["today"])
+    actions = rules.next_actions(snap["issues"], cfg, state["filters"], today)
+    windows = rules.due_windows(snap["issues"], cfg, state["filters"], today)
     fh = rules.facts_hash(rows, stats)
     same = fh == (state.get("briefing") or {}).get("facts_hash")
-    return {"findings": rows, "stats": stats, "facts_hash": fh, "route": "review" if same else "brief",
+    return {"actions": actions, "due_windows": windows, "findings": rows, "stats": stats,
+            "facts_hash": fh, "route": "review" if same else "brief",
             "audit": _add(state, "code", node="scan", text=f"{stats['findings']} vấn đề trên {stats['tickets']} ticket "
                           f"(trong phạm vi {stats['in_scope']}); nhắc được {stats['nudgeable']}; "
                           + ("dữ kiện không đổi → không gọi model tóm tắt lại" if same else "dữ kiện mới → tóm tắt"))}
@@ -178,11 +192,15 @@ def scan(state: RState, runtime: Runtime[RDeps]) -> RState:
 
 def _brief_input(state: RState, snap: dict, m: rules.Masker) -> tuple[str, dict]:
     rows, st = state["findings"], state["stats"]
+
+    def masked(value: str) -> str:
+        return m.mask(value, strict=True)[0][:BRIEF_FIELD_LIMIT]
+
     def line(it: dict) -> str:
         est = "—" if it["estimate"] is None else f'{it["estimate"]:g}h'
-        return (f'{it["key"]} | {m.mask(it["title"])[0]} | {it["type"]} | {it["status"]} | '
+        return (f'{it["key"]} | {masked(it["title"])} | {masked(it["type"])} | {masked(it["status"])} | '
                 f'{m.code.get(it["assignee_id"], "unassigned")} | start {it["start"] or "—"} | due {it["due"] or "—"} | '
-                f'est {est} | ms {m.mask(it["milestone"])[0] or "—"}')
+                f'est {est} | ms {masked(it["milestone"]) or "—"}')
     keys = {r["key"] for r in rows}
     others = [it for it in snap["issues"] if it["key"] not in keys and rules.in_scope(it, state["filters"])]
     text = "\n".join([
@@ -252,6 +270,9 @@ def review(state: RState) -> RState:
     re-runs from the top on resume. 📤 on one ticket → {type: send, key, body}: the human approved exactly that text."""
     dec = interrupt({"stage": "review", "revision": state["analysis_revision"]})
     kind = dec.get("type") if isinstance(dec, dict) else None
+    if kind == "daily_summary" and isinstance(dec.get("window"), str) and dec["window"] in daily.WINDOWS:
+        return {"route": "answer", "intent": {"kind": kind, "window": dec["window"]},
+                "audit": _add(state, "human", node="review", text=f"Tóm tắt ngày · {daily.WINDOWS[dec['window']]}")}
     if kind == "send":
         key = dec.get("key") if isinstance(dec.get("key"), str) and ISSUE_KEY.fullmatch(dec.get("key")) else ""
         body = dec.get("body") if isinstance(dec.get("body"), str) else ""
@@ -446,8 +467,33 @@ def understand(state: RState, runtime: Runtime[RDeps]) -> RState:
     return upd
 
 
+def _daily_answer(state: RState, snap: dict, d: RDeps, window: str) -> dict:
+    """Reserve outside the checkpoint before calling even a fallible provider."""
+    run, actions = state["run_id"], state.get("actions", [])
+    names = masker(snap)
+    payload = daily.summary_input(snap, window, actions, names)
+    digest = daily.summary_hash(payload)
+    result = {"window": window, "hash": digest, "source": "template", "lines": daily.template_summary(payload)}
+    if not payload["facts"]:
+        return result
+    if not d.ledger.reserve_summary(run):
+        cached = d.ledger.cached_summary(run) or {}
+        return cached if cached.get("hash") == digest else result
+    try:
+        lines = daily.validate_summary(d.brain.daily_summary(payload), payload, daily.summary_masker(snap, names))
+        if lines:
+            result.update(source="ai", lines=lines)
+    except Exception as exc:  # noqa: BLE001 - invalid output and provider errors spend the same attempt
+        logger.warning("Daily summary unavailable (%s)", type(exc).__name__)
+    d.ledger.save_summary(run, result)
+    return result
+
+
 def answer(state: RState, runtime: Runtime[RDeps]) -> RState:
     it, snap = state["intent"], _snap(state)
+    if it["kind"] == "daily_summary":
+        summary = _daily_answer(state, snap, runtime.context, it["window"])
+        return {"route": "review", "daily_summary": summary}
     m = masker(snap)
     ja = is_japanese((state.get("message") or {}).get("text", ""))  # asked in Japanese → answered in Japanese
     if it["kind"] == "query" and it["query"]["type"] == "investigate":
@@ -559,7 +605,7 @@ def _router(allowed: list[str], default: str) -> Callable[[RState], str]:
 
 ROUTES = {
     "scan": (["brief", "review"], "review"),
-    "review": (["understand", "validate"], "understand"),
+    "review": (["understand", "answer", "validate"], "understand"),
     "understand": (["answer", "confirm"], "answer"),
     "answer": (["review"], "review"),
     "confirm": (["apply_change", "review"], "review"),
@@ -567,6 +613,7 @@ ROUTES = {
 }
 EDGE_LABELS = {
     ("scan", "brief"): "dữ kiện đổi", ("scan", "review"): "chỉ gom lại", ("review", "understand"): "nói",
+    ("review", "answer"): "tóm tắt ngày",
     ("review", "validate"): "📤 gửi", ("understand", "answer"): "hỏi", ("understand", "confirm"): "đổi phạm vi",
     ("answer", "review"): "về review", ("confirm", "apply_change"): "đồng ý", ("confirm", "review"): "Giữ",
     ("validate", "record"): "hợp lệ", ("validate", "review"): "Bị chặn", ("record", "review"): "đã ghi",
@@ -577,9 +624,10 @@ NODE_HELP = {
     "fetch": "Code đọc mọi ticket chưa đóng qua M-HUB (chỉ tool đọc), lưu snapshot + hash, tính độ phủ. Không lưu mô tả, comment.",
     "scan": "Code tìm vấn đề: trễ hạn, thiếu ngày bắt đầu / hạn / estimate (0 giờ vẫn là có); ai nhắc được (cooldown, giới hạn).",
     "brief": "Model viết tóm tắt (structured output Brief) từ dữ kiện đã che tên. Code bỏ ý có chữ số hoặc key lạ; model lỗi → tóm tắt bằng code.",
-    "review": "⏸ Dừng chờ người: bảng vấn đề, mỗi ticket nhắc được có ô comment soạn sẵn + nút 📤, và khung chat. Nói → understand; 📤 → validate.",
+    "review": "⏸ Dừng chờ người: bảng vấn đề, mỗi ticket nhắc được có ô comment soạn sẵn + nút 📤, và khung chat. Tóm tắt ngày → answer. Nói → understand; 📤 → validate.",
     "understand": "Model hiểu lời người thành đúng 1 Intent (structured output). Code kiểm mọi tên/key/trạng thái; mơ hồ → hỏi lại.",
-    "answer": "Code trả lời câu hỏi (giải thích ticket, xếp hạng người, đếm, liệt kê, tìm theo chủ đề) trên snapshot. "
+    "answer": "Tóm tắt ngày theo yêu cầu, kiểm tra dẫn chứng, tối đa một lần gọi model mỗi lượt review. "
+              "Code trả lời câu hỏi (giải thích ticket, xếp hạng người, đếm, liệt kê, tìm theo chủ đề) trên snapshot. "
               "“Tại sao…”: code tìm Google Chat (chỉ đọc, tối đa 6 lượt), model tóm tắt 1 lần, code kiểm trích dẫn. Về chỗ cũ.",
     "confirm": "⏸ Thẻ xác nhận: thay đổi đã hiểu và số vấn đề/ticket thay đổi (code tính trước). Đồng ý → apply_change.",
     "apply_change": "Code đổi bộ lọc, tăng revision, bỏ bản nháp của ticket bị loại, rồi quét lại.",
