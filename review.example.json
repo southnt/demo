@@ -1,6 +1,5 @@
 {
   "_doc": "Project review settings (nippo/review/config.py). Optional: copy to review.json only to change defaults. Every project can send without being listed (defaults: lang ja, customer_visible true, these limits). List a project to set lang / customer_visible, or send_only to restrict real sends to those issue keys.",
-  "chat_mine": {"enabled": true, "lookback_hours": 72},
   "active_statuses": ["Open", "In Progress"],
   "limits": {"ticket_days": 7, "person_per_day": 2, "project_per_day": 5},
   "projects": {

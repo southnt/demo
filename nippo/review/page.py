@@ -10,7 +10,6 @@ from typing import Any
 
 from nippo.agent import ModelConfigError, configured_model, provider_label
 from nippo.review import (
-    chat_mine_view,
     config,
     planning_view,
     review_view,
@@ -280,12 +279,6 @@ def page(rs: Any, token: str, run: str, flash: str) -> str:
         return cell
 
     slip_panel, slipped = planning_view.slip_panel(snap, base)
-    scan_form = _hidden(token=token, run=run, interrupt_id=pid, action="scan_chat") if live_review else ""
-    mine = config.chat_mine(rs.root)
-    if not run and not busy:
-        scan_form = _hidden(token=token, action="scan_chat")
-    dismiss = _hidden(token=token, run=run, action="chat_mine_dismiss") if not busy else ""
-    mine_panel = chat_mine_view.panel(rs.root, mine, scan_form, dismiss)
     table = _actions(v, m, base, snap, remind if one else None, _filters(v, m, cfg),
                      _quota(v, live) if live_review else "", slipped) + "".join(dialogs)
     if stage == "drafts":  # a run paused at the old drafts step: that step no longer exists
@@ -317,7 +310,7 @@ def page(rs: Any, token: str, run: str, flash: str) -> str:
     ctx = _stats(v, snap.get("issues", []))
     if ctx and table:
         ctx += '<nav class="shortcuts"><a href="#col-work">Việc cần làm ↓</a><a href="#col-chat">Hỏi agent ↓</a></nav>'
-    ctx += _daily(snap, base, v, form, cached) + mine_panel + slip_panel
+    ctx += _daily(snap, base, v, form, cached) + slip_panel
     # no send / reconcile forms while a job runs; while the run waits at `review` sent comments show in their ticket's
     # row, so only a send whose outcome is unknown gets a card here (it needs your check before anything else)
     sends = _sends(rs, v, live, token, run, base, only_unsure=live_review) if not busy else ""

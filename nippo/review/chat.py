@@ -155,7 +155,6 @@ class ChatSource:
     now: Callable[[], float] = time.time
     fresh: float = FRESH
     per_min: int = PER_MIN
-    learned_user_id: str | None = field(default=None, init=False, repr=False)
     _read: ChatReader | None = None
     _cache: dict[tuple[Callable, str, str], tuple[float, float, Any]] = field(default_factory=dict)  # key → (fetched at, ttl, projected)
     _calls: deque[float] = field(default_factory=deque)
@@ -207,7 +206,7 @@ class ChatSource:
 
     @property
     def user_id(self) -> str | None:
-        return self.learned_user_id or getattr(self._read, "user_id", None)
+        return getattr(self._read, "user_id", None)
 
     async def uncached(self, name: str, args: dict, spend: Spend, shape: Callable[[Any], Any]) -> Any:
         return await self._call(name, args, spend, shape, ttl=0)

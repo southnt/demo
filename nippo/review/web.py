@@ -193,16 +193,6 @@ def act(rs: ReviewSite, form: dict[str, list[str]], run: str) -> tuple[str, str]
         run = new_run_id(project)
         return _spawn(rs, run, "start", f"Bắt đầu review {project}…",
                       lambda say: _stream(rs, {"run_id": run, "project": project}, run, say)), run
-    if action == "scan_chat" and not run and config.chat_mine(rs.root).enabled:
-        return _spawn(rs, run, action, "Đang quét Chat…", lambda say: _scan_chat(rs, {}, say)), run
-    if action == "chat_mine_dismiss":
-        from nippo.review.chat_mine_store import dismiss
-
-        if run and (not RUN_ID.fullmatch(run) or run not in rs.runs()):
-            return Warn("Không thấy lượt review này."), ""
-        if dismiss(rs.root, config.chat_mine(rs.root), _one(form, "message_id")):
-            return "Đã ẩn mục này trên máy.", run
-        return Warn("Mục này không còn trong danh sách."), run
     if not RUN_ID.fullmatch(run) or run not in rs.runs():
         return Warn("Không thấy lượt review này."), ""
     if rs.busy(run):
@@ -219,10 +209,6 @@ def act(rs: ReviewSite, form: dict[str, list[str]], run: str) -> tuple[str, str]
     pending = next((p for p in st.interrupts if p.id == _one(form, "interrupt_id")), None)
     if pending is None:
         return Warn("Bước này không còn chờ bạn (đã xử lý ở tab khác hoặc đã sang bước mới). Không làm gì; xem lại trang."), run
-    if action == "scan_chat" and pending.value.get("stage") == "review":
-        if not config.chat_mine(rs.root).enabled:
-            return Warn("Quét Chat đang tắt (chat_mine.enabled trong review.json)."), run
-        return _spawn(rs, run, action, "Đang quét Chat…", lambda say: _scan_chat(rs, st.values, say)), run
     decision, kind = _decision(form, pending.value.get("stage", ""))
     if decision is None:
         return Warn("Thao tác không hợp lệ ở bước này (hoặc tin nhắn trống)."), run
@@ -235,24 +221,6 @@ def act(rs: ReviewSite, form: dict[str, list[str]], run: str) -> tuple[str, str]
         step = "Model đang hiểu lời bạn…" if kind == "say" else "Áp dụng thay đổi và quét lại…"
         return _spawn(rs, run, kind, step, lambda say: _stream(rs, cmd, run, say)), run
     return _stream(rs, cmd, run, lambda *_, **__: None), run
-
-
-def _scan_chat(rs: ReviewSite, state: dict, say: Say) -> str:
-    import asyncio
-
-    from nippo.review import chat_mine, chat_mine_store
-
-    mine = config.chat_mine(rs.root)
-    try:
-        say(step="Đang tìm việc của bạn trong Chat…")
-        chat = rs.make_deps(say).chat
-        source = chat(state.get("project", "")) if chat else None
-        personal = asyncio.run(chat_mine.scan(source, mine))
-        visible = chat_mine_store.save(rs.root, mine, personal)
-    except Exception:  # noqa: BLE001 - never log private payloads
-        return Warn("Không cập nhật được việc của bạn từ Chat.")
-    msg = f"Đã quét Chat · {len(visible.items)} việc của bạn"
-    return Warn(msg + " · Chưa quét đủ.") if personal.coverage == "partial" else msg
 
 
 def _remind(rs: ReviewSite, cmd: Command, run: str, v: dict, key: str) -> str:

@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import json
 import logging
-import re
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
@@ -20,11 +19,6 @@ logger = logging.getLogger(__name__)
 FILE = "review.json"
 DEFAULT_ACTIVE = ("Open", "In Progress")
 LANGS = ("ja", "vi")
-
-
-def named_space(space: Any) -> bool:
-    return (isinstance(space, str) and bool(re.fullmatch(r"spaces/[A-Za-z0-9_-]+", space))
-            and not re.match(r"spaces/(?:dm|direct)", space, re.IGNORECASE))
 
 
 @dataclass(frozen=True)
@@ -125,17 +119,3 @@ def from_dict(d: dict[str, Any]) -> ProjectCfg:
     return ProjectCfg(d["key"], d.get("declared", False), d.get("customer_visible", True), d.get("lang", "ja"),
                       tuple(d.get("send_only", ())), d.get("note", ""), tuple(d.get("active_statuses", DEFAULT_ACTIVE)),
                       Limits(**d.get("limits", {})), d.get("handoff_statuses"))
-
-
-@dataclass(frozen=True)
-class ChatMine:
-    enabled: bool = True
-    lookback_hours: int = 72
-
-
-def chat_mine(root: Path) -> ChatMine:
-    raw = load(root).get("chat_mine", {})
-    if not isinstance(raw, dict):
-        return ChatMine(False)
-    hours = raw.get("lookback_hours")
-    return ChatMine(raw.get("enabled", True) is True, max(24, min(hours, 168)) if type(hours) is int else 72)

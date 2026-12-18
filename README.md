@@ -4,7 +4,6 @@ App web chạy trên máy bạn (127.0.0.1), giúp trưởng nhóm review dự �
 
 - tìm ticket trễ hạn hoặc thiếu thông tin;
 - hỏi agent về tình hình một ticket, kèm trích dẫn Google Chat;
-- liệt kê tin @nhắc bạn và lời hẹn có hạn của bạn trong Google Chat (**Việc của tôi từ Chat**)
 - đổi phạm vi review, có bước xác nhận;
 - soạn lời nhắc để người duyệt quyết định có gửi hay không.
 
@@ -90,14 +89,6 @@ Cách này khác Project Review: trong Project Review, Python gọi M-HUB bằng
 | `nippo/` | 日報 Agent (báo cáo ngày) và server web dùng chung |
 | `nippo/static/` | CSS/JS, font và mermaid đi kèm (xem `VENDOR.md`); trang không tải gì từ Internet |
 | `DESIGN.md` | Quy ước giao diện |
-
-## Việc của tôi từ Chat
-
-Bấm **💬 Quét Chat** trên `/review` để tìm tin @nhắc và lời hẹn có hạn của bạn trong mọi space có tên.
-Không cần mã dự án, không gồm tin riêng hay chat nhóm.
-Mặc định là `"chat_mine": {"enabled": true, "lookback_hours": 72}` ở cấp cao nhất của `review.json` (24–168 giờ).
-Đặt `enabled` thành `false` để tắt riêng. Hạn theo ICT là ước tính. Tin trả lời không xác nhận đã làm xong.
-**Đã xem/xong** chỉ ẩn cục bộ trong 30 ngày. Xem SETUP.md để biết dữ liệu được lưu.
 
 ## An toàn dữ liệu
 
